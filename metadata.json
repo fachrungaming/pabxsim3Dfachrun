@@ -1,0 +1,6 @@
+{
+  "name": "PABX-Sim 3D — Unify OpenScape Business X8 Lab",
+  "description": "Laboratorium Virtual 3D Interaktif Hybrid IP-PABX Unify OpenScape Business X8 dengan pengkabelan fisik, WBM, Attendant Console, Billing System, dan Auto-Grader.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
