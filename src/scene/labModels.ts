@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import type { HardwareDevice } from '../types/pbx';
 
+export interface PhoneLcdSurface {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  texture: THREE.CanvasTexture;
+  lastKey: string;
+}
+
 export interface DeviceMeshRig {
   deviceId: string;
   group: THREE.Group;
@@ -9,6 +16,11 @@ export interface DeviceMeshRig {
   activityLeds: THREE.MeshStandardMaterial[];
   screenMat?: THREE.MeshStandardMaterial;
   screenOnTexture?: THREE.CanvasTexture;
+  phoneLcd?: PhoneLcdSurface;
+  handsetMesh?: THREE.Mesh;
+  restingCoilMesh?: THREE.Mesh;
+  handsetBaseJackLocal?: THREE.Vector3;
+  keyboardMat?: THREE.MeshStandardMaterial;
   ringHalo?: THREE.Mesh;
   selectRing: THREE.Mesh;
   portAnchors: Map<string, THREE.Vector3>;
@@ -263,26 +275,1087 @@ function createMonitorScreenTexture(kind: 'wbm' | 'attendant' | 'billing', maxAn
   return tex;
 }
 
-function createPhoneLcdTexture(extLabel: string, maxAniso: number): THREE.CanvasTexture {
+function createTufFrontBezelTexture(maxAniso: number): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
+  canvas.width = 1024;
+  canvas.height = 640;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#0c4a6e';
-  ctx.fillRect(0, 0, 256, 128);
-  ctx.fillStyle = '#e0f2fe';
-  ctx.font = 'bold 26px monospace';
-  ctx.fillText(extLabel, 18, 48);
-  ctx.fillStyle = '#7dd3fc';
-  ctx.font = '18px monospace';
-  ctx.fillText('UNIFY CP205', 18, 84);
-  ctx.fillStyle = '#34d399';
-  ctx.fillText('REGISTERED', 18, 112);
+
+  // Matte Bonfire Black bezel
+  ctx.fillStyle = '#15181e';
+  ctx.fillRect(0, 0, 1024, 640);
+
+  // Subtle inner screen recess border
+  ctx.fillStyle = '#090b0f';
+  ctx.fillRect(28, 28, 968, 530);
+
+  // Top webcam & dual microphone dots
+  ctx.fillStyle = '#0b0e13';
+  ctx.beginPath();
+  ctx.arc(512, 14, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1e3a5f';
+  ctx.beginPath();
+  ctx.arc(512, 14, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.arc(482, 14, 2.2, 0, Math.PI * 2);
+  ctx.arc(542, 14, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Bottom bezel chin slight brushed hairline
+  const chinGrad = ctx.createLinearGradient(0, 560, 0, 640);
+  chinGrad.addColorStop(0, '#1a1e26');
+  chinGrad.addColorStop(1, '#12151b');
+  ctx.fillStyle = chinGrad;
+  ctx.fillRect(0, 560, 1024, 80);
+
+  // Centered glossy dark-silver ASUS wordmark on bottom chin
+  ctx.fillStyle = '#64748b';
+  ctx.font = '900 28px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('ASUS', 512, 608);
+
+  // Bottom-left 144Hz | Adaptive SYNC dark/gold sticker (matching front reference)
+  ctx.save();
+  ctx.translate(34, 574);
+  ctx.fillStyle = '#181412';
+  ctx.beginPath();
+  ctx.moveTo(8, 0);
+  ctx.lineTo(192, 0);
+  ctx.lineTo(202, 16);
+  ctx.lineTo(192, 42);
+  ctx.lineTo(8, 42);
+  ctx.lineTo(0, 26);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#d49a56';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#f5d0a9';
+  ctx.font = 'italic bold 21px sans-serif';
+  ctx.fillText('144', 14, 28);
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('Hz', 56, 28);
+  ctx.strokeStyle = '#9a6b3d';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(84, 9);
+  ctx.lineTo(78, 33);
+  ctx.stroke();
+  ctx.fillStyle = '#e5c199';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.fillText('Adaptive', 92, 19);
+  ctx.font = 'bold 15px sans-serif';
+  ctx.fillText('SYNC', 92, 34);
+  ctx.restore();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAniso;
   return tex;
+}
+
+function createTufBackLidTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 680;
+  const ctx = canvas.getContext('2d')!;
+
+  // Base Bonfire / Graphite Black brushed metal lid
+  const bg = ctx.createLinearGradient(0, 0, 1024, 680);
+  bg.addColorStop(0, '#1c2026');
+  bg.addColorStop(0.5, '#13161b');
+  bg.addColorStop(1, '#1a1e25');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 680);
+
+  // Subtle diagonal brushed metal hairlines
+  ctx.strokeStyle = 'rgba(255,255,255,0.025)';
+  ctx.lineWidth = 1;
+  for (let i = -680; i < 1400; i += 5) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + 420, 680);
+    ctx.stroke();
+  }
+
+  // Lower-left and lower-right micro-dot textured wings
+  ctx.fillStyle = 'rgba(255,255,255,0.055)';
+  for (let y = 260; y < 670; y += 9) {
+    for (let x = 14; x < 340; x += 9) {
+      if (x < (y - 160) * 0.72) {
+        ctx.fillRect(x, y, 3, 3);
+      }
+    }
+    for (let x = 684; x < 1010; x += 9) {
+      if (1024 - x < (y - 160) * 0.72) {
+        ctx.fillRect(x, y, 3, 3);
+      }
+    }
+  }
+
+  // Angular X-facet stealth panel lines & trapezoidal lower panel (matching back reference)
+  ctx.fillStyle = 'rgba(10,12,16,0.45)';
+  ctx.beginPath();
+  ctx.moveTo(350, 445);
+  ctx.lineTo(674, 445);
+  ctx.lineTo(830, 680);
+  ctx.lineTo(194, 680);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+  ctx.lineWidth = 3;
+  // Upper-left diagonal crease + bright chamfer highlight
+  ctx.beginPath();
+  ctx.moveTo(0, 118);
+  ctx.lineTo(350, 445);
+  ctx.lineTo(194, 680);
+  ctx.stroke();
+  // Upper-right diagonal crease
+  ctx.beginPath();
+  ctx.moveTo(1024, 118);
+  ctx.lineTo(674, 445);
+  ctx.lineTo(830, 680);
+  ctx.stroke();
+  // Center horizontal bridge crease
+  ctx.beginPath();
+  ctx.moveTo(350, 445);
+  ctx.lineTo(674, 445);
+  ctx.stroke();
+
+  // Sharp metallic chamfer groove glints (iconic FA506 lid ridges)
+  ctx.strokeStyle = 'rgba(226,232,240,0.45)';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(148, 256);
+  ctx.lineTo(324, 420);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(876, 256);
+  ctx.lineTo(700, 420);
+  ctx.stroke();
+
+  // Glossy Dark Metallic TUF Winged Shield Emblem (centered at 512, 338)
+  ctx.save();
+  ctx.translate(512, 338);
+  const metalGrad = ctx.createLinearGradient(-70, -60, 70, 60);
+  metalGrad.addColorStop(0, '#090b0e');
+  metalGrad.addColorStop(0.45, '#334155');
+  metalGrad.addColorStop(0.55, '#0f172a');
+  metalGrad.addColorStop(1, '#475569');
+  ctx.fillStyle = metalGrad;
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 2;
+
+  // Left wing
+  ctx.beginPath();
+  ctx.moveTo(-72, -52);
+  ctx.lineTo(-36, -32);
+  ctx.lineTo(-36, 18);
+  ctx.lineTo(-72, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Center-left chevron bar
+  ctx.beginPath();
+  ctx.moveTo(-28, -28);
+  ctx.lineTo(-4, -14);
+  ctx.lineTo(-4, 62);
+  ctx.lineTo(-28, 42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Center-right chevron bar
+  ctx.beginPath();
+  ctx.moveTo(4, -14);
+  ctx.lineTo(28, -28);
+  ctx.lineTo(28, 42);
+  ctx.lineTo(4, 62);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Right split wing (top + bottom)
+  ctx.beginPath();
+  ctx.moveTo(36, -32);
+  ctx.lineTo(72, -52);
+  ctx.lineTo(72, -26);
+  ctx.lineTo(36, -8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(36, -2);
+  ctx.lineTo(72, -18);
+  ctx.lineTo(72, 2);
+  ctx.lineTo(36, 18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Centered "You Noob" Sticker right above the TUF Logo (matching back reference)
+  ctx.save();
+  ctx.translate(512, 178);
+  // White die-cut sticker outline
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.roundRect(-146, -48, 292, 96, 26);
+  ctx.fill();
+
+  // "You" bold black text on left half
+  ctx.fillStyle = '#111827';
+  ctx.font = '900 58px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('You', -78, 3);
+
+  // Red YouTube-style rounded pill on right half with white "Noob"
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.roundRect(-12, -39, 148, 78, 20);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 52px sans-serif';
+  ctx.fillText('Noob', 62, 3);
+  ctx.restore();
+
+  // Bottom hinge cutout visual trim
+  ctx.fillStyle = '#090b0f';
+  ctx.beginPath();
+  ctx.moveTo(180, 680);
+  ctx.lineTo(212, 636);
+  ctx.lineTo(812, 636);
+  ctx.lineTo(844, 680);
+  ctx.closePath();
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createTufRearVentTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#111419';
+  ctx.fillRect(0, 0, 512, 64);
+
+  // Dual sculpted honeycomb exhaust vents (left & right)
+  const drawHexVent = (startX: number, endX: number) => {
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2;
+    ctx.fillStyle = '#05070a';
+    ctx.beginPath();
+    ctx.roundRect(startX, 12, endX - startX, 40, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 2.2;
+    for (let x = startX + 12; x < endX - 10; x += 22) {
+      ctx.beginPath();
+      ctx.moveTo(x, 16);
+      ctx.lineTo(x + 9, 24);
+      ctx.lineTo(x + 9, 40);
+      ctx.lineTo(x, 48);
+      ctx.lineTo(x - 9, 40);
+      ctx.lineTo(x - 9, 24);
+      ctx.closePath();
+      ctx.stroke();
+    }
+  };
+  drawHexVent(28, 198);
+  drawHexVent(314, 484);
+
+  // Center micro-slat vent grill
+  ctx.fillStyle = '#05070a';
+  ctx.fillRect(216, 22, 80, 20);
+  ctx.fillStyle = '#475569';
+  for (let x = 222; x < 292; x += 6) {
+    ctx.fillRect(x, 25, 2.5, 14);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createTufKeyboardDeckTexture(maxAniso: number): {
+  albedo: THREE.CanvasTexture;
+  emissive: THREE.CanvasTexture;
+} {
+  const W = 1024;
+  const H = 680;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+
+  const emCanvas = document.createElement('canvas');
+  emCanvas.width = W;
+  emCanvas.height = H;
+  const ectx = emCanvas.getContext('2d')!;
+  ectx.fillStyle = '#000000';
+  ectx.fillRect(0, 0, W, H);
+
+  // Brushed hairline dark aluminum deck
+  const deckGrad = ctx.createLinearGradient(0, 0, 0, H);
+  deckGrad.addColorStop(0, '#1e2229');
+  deckGrad.addColorStop(0.5, '#15181e');
+  deckGrad.addColorStop(1, '#1a1e24');
+  ctx.fillStyle = deckGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  ctx.lineWidth = 1;
+  for (let y = 0; y < H; y += 3) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+
+  // Top rear vent slats & "TUF GAMING" embossed plate
+  ctx.fillStyle = '#0c0e12';
+  for (let x = 230; x < 700; x += 14) {
+    ctx.fillRect(x, 26, 8, 22);
+  }
+  ctx.fillStyle = '#252a33';
+  ctx.fillRect(620, 6, 220, 20);
+  ctx.fillStyle = '#64748b';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('TUF GAMING', 670, 20);
+
+  // Hexagonal Power Button (top right)
+  ctx.save();
+  ctx.translate(925, 36);
+  ctx.fillStyle = '#1f242d';
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    const px = Math.cos(a) * 16;
+    const py = Math.sin(a) * 12;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 5.5, -Math.PI * 0.3, Math.PI * 1.3);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, -7);
+  ctx.lineTo(0, 0);
+  ctx.stroke();
+  ctx.restore();
+
+  // Power button glow on emissive map
+  ectx.fillStyle = '#93c5fd';
+  ectx.beginPath();
+  ectx.arc(925, 36, 7, 0, Math.PI * 2);
+  ectx.fill();
+
+  // Recessed Keyboard Well
+  ctx.fillStyle = '#0a0c10';
+  ctx.beginPath();
+  ctx.roundRect(42, 68, 940, 355, 8);
+  ctx.fill();
+
+  // Draw Full-Size Keyboard + Numpad with signature translucent white WASD keys
+  const drawKey = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    label: string,
+    isWasd = false
+  ) => {
+    ctx.fillStyle = isWasd ? '#e2e8f0' : '#181b21';
+    ctx.strokeStyle = isWasd ? '#ffffff' : 'rgba(203,213,225,0.68)';
+    ctx.lineWidth = isWasd ? 2.5 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isWasd ? '#0f172a' : '#e2e8f0';
+    ctx.font = `bold ${label.length > 2 ? 10 : 14}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + w / 2, y + h / 2);
+
+    // Subtle crisp white/ice-blue keyboard backlight outline on emissive map
+    ectx.strokeStyle = isWasd ? '#f8fafc' : '#94a3b8';
+    ectx.lineWidth = isWasd ? 3 : 1.6;
+    ectx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    if (isWasd) {
+      ectx.fillStyle = 'rgba(226,232,240,0.45)';
+      ectx.fillRect(x + 2, y + 2, w - 4, h - 4);
+    }
+  };
+
+  // Row 0: Function keys
+  const fKeys = ['ESC', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'DEL'];
+  fKeys.forEach((k, i) => drawKey(56 + i * 50, 78, 44, 34, k));
+  // Numpad top row
+  ['HOME', 'PGUP', 'PGDN', 'END'].forEach((k, i) => drawKey(772 + i * 50, 78, 44, 34, k));
+
+  // Row 1: Numbers
+  const r1 = ['`', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
+  r1.forEach((k, i) => drawKey(56 + i * 48, 120, 42, 46, k));
+  drawKey(56 + 13 * 48, 120, 74, 46, 'BKSP');
+  ['NUM', '/', '*', '-'].forEach((k, i) => drawKey(772 + i * 50, 120, 44, 46, k));
+
+  // Row 2: QWERTY (with W highlighted)
+  drawKey(56, 174, 68, 46, 'TAB');
+  const r2 = ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '[', ']', '\\'];
+  r2.forEach((k, i) => drawKey(130 + i * 48, 174, 42, 46, k, k === 'W'));
+  ['7', '8', '9', '+'].forEach((k, i) => drawKey(772 + i * 50, 174, 44, i === 3 ? 100 : 46, k));
+
+  // Row 3: ASDF (with A, S, D highlighted!)
+  drawKey(56, 228, 80, 46, 'CAPS');
+  const r3 = ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ';', "'"];
+  r3.forEach((k, i) =>
+    drawKey(142 + i * 48, 228, 42, 46, k, k === 'A' || k === 'S' || k === 'D')
+  );
+  drawKey(142 + 11 * 48, 228, 84, 46, 'ENTER');
+  ['4', '5', '6'].forEach((k, i) => drawKey(772 + i * 50, 228, 44, 46, k));
+
+  // Row 4: ZXCV
+  drawKey(56, 282, 102, 46, 'SHIFT');
+  const r4 = ['Z', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '/'];
+  r4.forEach((k, i) => drawKey(164 + i * 48, 282, 42, 46, k));
+  drawKey(164 + 10 * 48, 282, 110, 46, 'SHIFT');
+  ['1', '2', '3', 'ENT'].forEach((k, i) => drawKey(772 + i * 50, 282, 44, i === 3 ? 100 : 46, k));
+
+  // Row 5: Bottom modifiers + Spacebar + Arrows
+  drawKey(56, 336, 56, 46, 'CTRL');
+  drawKey(118, 336, 46, 46, 'FN');
+  drawKey(170, 336, 46, 46, 'WIN');
+  drawKey(222, 336, 50, 46, 'ALT');
+  drawKey(278, 336, 232, 46, '');
+  drawKey(516, 336, 46, 46, 'ALT');
+  drawKey(568, 336, 46, 46, 'CTRL');
+  // Arrow cluster
+  drawKey(668, 336, 42, 22, '▲');
+  drawKey(622, 360, 42, 22, '◀');
+  drawKey(668, 360, 42, 22, '▼');
+  drawKey(714, 360, 42, 22, '▶');
+  // Numpad 0 & .
+  drawKey(772, 336, 94, 46, '0');
+  drawKey(872, 336, 44, 46, '.');
+
+  // Precision Touchpad + Two Physical Click Buttons (center-left)
+  ctx.fillStyle = '#0f1217';
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(356, 444, 272, 166, 6);
+  ctx.fill();
+  ctx.stroke();
+  // Physical left & right click buttons below touchpad
+  ctx.fillStyle = '#1b2029';
+  ctx.strokeStyle = '#475569';
+  ctx.fillRect(356, 614, 134, 40);
+  ctx.strokeRect(356, 614, 134, 40);
+  ctx.fillRect(494, 614, 134, 40);
+  ctx.strokeRect(494, 614, 134, 40);
+
+  // LEFT PALMREST: Gomu Gomu no Mi (Purple Swirling Devil Fruit) Sticker (matching front reference!)
+  ctx.save();
+  ctx.translate(182, 558);
+  // White die-cut backing
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.ellipse(0, 8, 86, 68, -0.1, 0, Math.PI * 2);
+  ctx.fill();
+  // Stem white backing
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 18;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(4, -46);
+  ctx.bezierCurveTo(6, -72, 58, -78, 72, -62);
+  ctx.stroke();
+
+  // Purple fruit body
+  const fruitGrad = ctx.createRadialGradient(-18, -8, 12, 0, 8, 78);
+  fruitGrad.addColorStop(0, '#c4b5fd');
+  fruitGrad.addColorStop(0.65, '#8b5cf6');
+  fruitGrad.addColorStop(1, '#5b21b6');
+  ctx.fillStyle = fruitGrad;
+  ctx.strokeStyle = '#1e1b4b';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.ellipse(0, 8, 76, 58, -0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Signature Devil Fruit S-swirls
+  ctx.strokeStyle = '#2e1065';
+  ctx.lineWidth = 3.2;
+  const swirls = [
+    [-38, -10],
+    [0, -14],
+    [38, -6],
+    [-42, 22],
+    [-4, 24],
+    [34, 24],
+    [-16, 46],
+    [18, 44],
+  ];
+  swirls.forEach(([sx, sy]) => {
+    ctx.beginPath();
+    ctx.arc(sx, sy, 13, 0, Math.PI * 1.65);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(sx, sy, 6, 0.3, Math.PI * 1.9);
+    ctx.stroke();
+  });
+
+  // Curly top stem
+  ctx.strokeStyle = '#78716c';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(4, -46);
+  ctx.bezierCurveTo(6, -70, 56, -76, 68, -60);
+  ctx.stroke();
+  ctx.strokeStyle = '#1e1b4b';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // Small white Office/Windows square sticker next to touchpad
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(290, 598, 46, 52);
+  ctx.fillStyle = '#ea580c';
+  ctx.fillRect(296, 604, 16, 16);
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(296, 626, 34, 4);
+  ctx.fillRect(296, 634, 26, 4);
+
+  // RIGHT PALMREST: ASUS TUF GAMING A15 Spec Sticker (matching front reference!)
+  ctx.save();
+  ctx.translate(648, 466);
+  ctx.fillStyle = '#101216';
+  ctx.strokeStyle = '#78716c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, 224, 184, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '900 13px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('ASUS TUF GAMING A15', 12, 24);
+  ctx.fillStyle = '#f97316';
+  ctx.font = '900 16px sans-serif';
+  ctx.fillText('dts', 158, 24);
+  ctx.fillStyle = '#84cc16';
+  ctx.fillRect(190, 12, 22, 16);
+
+  // Feature badges grid inside TUF sticker
+  const badgeCols = ['#38bdf8', '#f59e0b', '#a855f7', '#e2e8f0', '#22d3ee', '#eab308'];
+  for (let i = 0; i < 6; i++) {
+    const bx = 26 + (i % 3) * 68;
+    const by = 64 + Math.floor(i / 3) * 62;
+    ctx.strokeStyle = badgeCols[i];
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(bx, by, 14, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(bx - 18, by + 22, 36, 4);
+    ctx.fillRect(bx - 12, by + 30, 24, 3);
+  }
+  ctx.restore();
+
+  // Far-Right AMD RYZEN Black & Orange Badge
+  ctx.save();
+  ctx.translate(888, 586);
+  ctx.fillStyle = '#18181b';
+  ctx.strokeStyle = '#ea580c';
+  ctx.lineWidth = 2.5;
+  ctx.fillRect(0, 0, 72, 64);
+  ctx.strokeRect(0, 0, 72, 64);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('AMD', 8, 18);
+  ctx.font = '900 14px sans-serif';
+  ctx.fillText('RYZEN', 8, 36);
+  ctx.fillStyle = '#f97316';
+  ctx.fillRect(8, 46, 56, 10);
+  ctx.restore();
+
+  const albedo = new THREE.CanvasTexture(canvas);
+  albedo.colorSpace = THREE.SRGBColorSpace;
+  albedo.anisotropy = maxAniso;
+
+  const emissive = new THREE.CanvasTexture(emCanvas);
+  emissive.colorSpace = THREE.SRGBColorSpace;
+  emissive.anisotropy = maxAniso;
+
+  return { albedo, emissive };
+}
+
+export interface OpenStageLcdInfo {
+  timeStr: string;
+  dateStr: string;
+  extNumber: string;
+  extName: string;
+  powered: boolean;
+  registered?: boolean;
+  ringing?: boolean;
+  offHook?: boolean;
+  dialBuffer?: string;
+}
+
+export function drawOpenStage15TLcd(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  info: OpenStageLcdInfo
+): void {
+  if (!info.powered) {
+    // Unlit dark olive-grey monochrome LCD glass
+    const offGrad = ctx.createLinearGradient(0, 0, w, h);
+    offGrad.addColorStop(0, '#3a4237');
+    offGrad.addColorStop(1, '#2a3028');
+    ctx.fillStyle = offGrad;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#1b201a';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
+    return;
+  }
+
+  // Exact Siemens/Unify OpenStage 15 T pale green-grey reflective monochrome LCD (per photo reference)
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  if (info.ringing) {
+    bg.addColorStop(0, '#f2e6a4');
+    bg.addColorStop(1, '#dfd07d');
+  } else {
+    bg.addColorStop(0, '#c7d4bc');
+    bg.addColorStop(0.5, '#d0dcc5');
+    bg.addColorStop(1, '#bdcbae');
+  }
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle recessed glass top/left inner shadow (authentic bezel depth)
+  const topShadow = ctx.createLinearGradient(0, 0, 0, 22);
+  topShadow.addColorStop(0, 'rgba(18, 26, 18, 0.28)');
+  topShadow.addColorStop(1, 'rgba(18, 26, 18, 0)');
+  ctx.fillStyle = topShadow;
+  ctx.fillRect(0, 0, w, 22);
+
+  const leftShadow = ctx.createLinearGradient(0, 0, 18, 0);
+  leftShadow.addColorStop(0, 'rgba(18, 26, 18, 0.22)');
+  leftShadow.addColorStop(1, 'rgba(18, 26, 18, 0)');
+  ctx.fillStyle = leftShadow;
+  ctx.fillRect(0, 0, 18, h);
+
+  // Crisp inner glass frame border
+  ctx.strokeStyle = 'rgba(20, 30, 20, 0.42)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, w - 4, h - 4);
+
+  // Authentic tall dot-matrix LCD ink (#0f1710) with high contrast for clarity from every angle
+  ctx.fillStyle = '#0f1710';
+  ctx.textBaseline = 'middle';
+
+  // === LINE 1: Current Time (Left, e.g. "13:15" / "13 15") + Date (Right, e.g. "TUE 8 DEC 26") ===
+  ctx.save();
+  ctx.scale(0.86, 1.0);
+  const sw = w / 0.86;
+
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 64px "Courier New", Courier, monospace';
+  ctx.fillText(info.timeStr, 30, 66);
+
+  ctx.textAlign = 'right';
+  ctx.font = 'bold 60px "Courier New", Courier, monospace';
+  ctx.fillText(info.dateStr.toUpperCase(), sw - 30, 66);
+
+  // === LINE 2: Extension Number (Left, e.g. "1201") + Extension Name (Center/Right, e.g. "INFO TERMINAL") ===
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 64px "Courier New", Courier, monospace';
+  const leftText = info.extNumber;
+  ctx.fillText(leftText, 30, 162);
+
+  // Dynamic second-column text (shows live status if ringing/dialing, otherwise Extension Name in uppercase)
+  const rightRaw = info.ringing
+    ? 'RINGING...'
+    : info.offHook && info.dialBuffer
+    ? `DIAL ${info.dialBuffer}`
+    : info.offHook
+    ? `${info.extName.toUpperCase()} (OFF-HOOK)`
+    : info.registered === false
+    ? `${info.extName.toUpperCase()} [NO LINK]`
+    : info.extName.toUpperCase();
+
+  const nameStartX = 232;
+  const maxNameWidth = sw - nameStartX - 68;
+  let nameFontPx = 56;
+  ctx.font = `bold ${nameFontPx}px "Courier New", Courier, monospace`;
+  while (ctx.measureText(rightRaw).width > maxNameWidth && nameFontPx > 28) {
+    nameFontPx -= 2;
+    ctx.font = `bold ${nameFontPx}px "Courier New", Courier, monospace`;
+  }
+  ctx.fillText(rightRaw, nameStartX, 162);
+  ctx.restore();
+
+  // Signature OpenStage 15 T stacked up/down scroll indicator arrows (▲ / ▼) on bottom-right
+  const arrowX = w - 34;
+  ctx.fillStyle = '#0f1710';
+  // Up triangle ▲
+  ctx.beginPath();
+  ctx.moveTo(arrowX, 134);
+  ctx.lineTo(arrowX - 11, 149);
+  ctx.lineTo(arrowX + 11, 149);
+  ctx.closePath();
+  ctx.fill();
+  // Down triangle ▼
+  ctx.beginPath();
+  ctx.moveTo(arrowX, 184);
+  ctx.lineTo(arrowX - 11, 169);
+  ctx.lineTo(arrowX + 11, 169);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function createOpenStageHandsetGeometry(handsetWidth = 0.155): THREE.ExtrudeGeometry {
+  const hsShape = new THREE.Shape();
+  // Shape in (u = local +Z mouthpiece, v = local +Y outer curved spine)
+  hsShape.moveTo(-0.335, 0.01);
+  hsShape.lineTo(-0.345, 0.075);
+  hsShape.quadraticCurveTo(-0.31, 0.118, -0.22, 0.125);
+  hsShape.quadraticCurveTo(0.0, 0.148, 0.22, 0.122);
+  hsShape.quadraticCurveTo(0.315, 0.11, 0.345, 0.068);
+  hsShape.lineTo(0.33, 0.01);
+  hsShape.lineTo(0.22, 0.015);
+  hsShape.quadraticCurveTo(0.18, 0.058, 0.11, 0.072);
+  hsShape.quadraticCurveTo(0.0, 0.088, -0.11, 0.072);
+  hsShape.quadraticCurveTo(-0.18, 0.058, -0.22, 0.015);
+  hsShape.closePath();
+
+  const hsGeo = new THREE.ExtrudeGeometry(hsShape, {
+    depth: handsetWidth,
+    bevelEnabled: true,
+    bevelThickness: 0.016,
+    bevelSize: 0.012,
+    bevelSegments: 3,
+  });
+  hsGeo.translate(0, 0, -handsetWidth / 2);
+  hsGeo.rotateY(-Math.PI / 2);
+  return hsGeo;
+}
+
+/**
+ * First-person OpenStage 15 T handset rig attached to the camera when a phone is lifted (off-hook),
+ * positioned naturally at the user's left ear with mouthpiece curving into the lower-left foreground
+ * and an RJ9 cordAnchor so a live coiled cord connects continuously to the desk phone base.
+ */
+export function buildFirstPersonLeftEarHandset(): { root: THREE.Group; cordAnchor: THREE.Object3D } {
+  const root = new THREE.Group();
+  root.visible = false;
+
+  const handsetMat = new THREE.MeshStandardMaterial({
+    color: 0x242930,
+    roughness: 0.34,
+    metalness: 0.28,
+  });
+  const innerDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x12151a,
+    roughness: 0.6,
+    metalness: 0.15,
+  });
+  const silverRingMat = new THREE.MeshStandardMaterial({
+    color: 0x8b95a3,
+    roughness: 0.3,
+    metalness: 0.65,
+  });
+
+  // Pivot puts speaker/mic face (+X inward toward left ear/mouth) & mouthpiece forward (-Z)
+  const pivot = new THREE.Group();
+  pivot.rotation.y = Math.PI;
+  root.add(pivot);
+
+  const hsGeo = createOpenStageHandsetGeometry(0.16);
+  const hsMesh = new THREE.Mesh(hsGeo, handsetMat);
+  hsMesh.rotation.z = -Math.PI / 2;
+  pivot.add(hsMesh);
+
+  // Subtle recessed mouthpiece microphone grille on inner face (visible in lower-left foreground)
+  const micRecess = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.008, 16), innerDarkMat);
+  micRecess.rotation.z = Math.PI / 2;
+  micRecess.position.set(-0.014, 0, 0.275);
+  pivot.add(micRecess);
+
+  const micTrim = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.004, 8, 20), silverRingMat);
+  micTrim.rotation.y = Math.PI / 2;
+  micTrim.position.set(-0.014, 0, 0.275);
+  pivot.add(micTrim);
+
+  // Subtle earpiece speaker acoustic disc at rear (tucked against left ear)
+  const earRecess = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.008, 16), innerDarkMat);
+  earRecess.rotation.z = Math.PI / 2;
+  earRecess.position.set(-0.014, 0, -0.265);
+  pivot.add(earRecess);
+
+  // RJ9 strain-relief cord boot + live world-space cord attachment anchor at bottom of mouthpiece
+  const rj9Boot = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.01, 0.036, 10), innerDarkMat);
+  rj9Boot.rotation.x = Math.PI / 2;
+  rj9Boot.position.set(0.032, 0, 0.352);
+  pivot.add(rj9Boot);
+
+  const cordAnchor = new THREE.Object3D();
+  cordAnchor.position.set(0.032, 0, 0.365);
+  pivot.add(cordAnchor);
+
+  // Base first-person scale & ergonomic left-ear tilt
+  root.scale.setScalar(0.56);
+  return { root, cordAnchor };
+}
+
+// === Zero-GC Dynamic 3D Coiled Handset Cord (connects lifted handset to desk phone base) ===
+const CORD_SEGMENTS = 112;
+const CORD_RADIAL = 6;
+const _cMid = new THREE.Vector3();
+const _cPos = new THREE.Vector3();
+const _cTan = new THREE.Vector3();
+const _cNorm = new THREE.Vector3();
+const _cBino = new THREE.Vector3();
+const _cUp = new THREE.Vector3(0, 1, 0);
+const _cAltUp = new THREE.Vector3(1, 0, 0);
+const _cCenter = new THREE.Vector3();
+
+export function createDynamicCoiledCordMesh(): THREE.Mesh {
+  const vertCount = (CORD_SEGMENTS + 1) * (CORD_RADIAL + 1);
+  const positions = new Float32Array(vertCount * 3);
+  const indices: number[] = [];
+
+  for (let i = 0; i < CORD_SEGMENTS; i++) {
+    for (let j = 0; j < CORD_RADIAL; j++) {
+      const a = i * (CORD_RADIAL + 1) + j;
+      const b = (i + 1) * (CORD_RADIAL + 1) + j;
+      const c = (i + 1) * (CORD_RADIAL + 1) + (j + 1);
+      const d = i * (CORD_RADIAL + 1) + (j + 1);
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x161a20,
+    roughness: 0.52,
+    metalness: 0.16,
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.visible = false;
+  mesh.frustumCulled = false;
+  mesh.castShadow = false;
+  return mesh;
+}
+
+export function updateDynamicCoiledCordMesh(
+  mesh: THREE.Mesh,
+  startWorld: THREE.Vector3,
+  endWorld: THREE.Vector3
+): void {
+  const posAttr = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+  const arr = posAttr.array as Float32Array;
+
+  const dist = startWorld.distanceTo(endWorld);
+  // Natural gravity catenary sag with slight outward-left loop so cord clears the phone deck
+  _cMid.copy(startWorld).lerp(endWorld, 0.52);
+  _cMid.y = Math.max(endWorld.y + 0.02, _cMid.y - Math.min(0.28, dist * 0.28));
+  _cMid.x -= 0.08;
+  _cMid.z += 0.05;
+
+  const turns = 15;
+  const maxCoilR = 0.015;
+  const tubeR = 0.0052;
+
+  let vIdx = 0;
+  for (let i = 0; i <= CORD_SEGMENTS; i++) {
+    const t = i / CORD_SEGMENTS;
+    const inv = 1 - t;
+
+    // Quadratic Bezier center point: (1-t)^2*P0 + 2*(1-t)*t*P1 + t^2*P2
+    _cPos.set(
+      inv * inv * startWorld.x + 2 * inv * t * _cMid.x + t * t * endWorld.x,
+      inv * inv * startWorld.y + 2 * inv * t * _cMid.y + t * t * endWorld.y,
+      inv * inv * startWorld.z + 2 * inv * t * _cMid.z + t * t * endWorld.z
+    );
+
+    // Quadratic Bezier tangent: 2*(1-t)*(P1-P0) + 2*t*(P2-P1)
+    _cTan
+      .set(
+        2 * inv * (_cMid.x - startWorld.x) + 2 * t * (endWorld.x - _cMid.x),
+        2 * inv * (_cMid.y - startWorld.y) + 2 * t * (endWorld.y - _cMid.y),
+        2 * inv * (_cMid.z - startWorld.z) + 2 * t * (endWorld.z - _cMid.z)
+      )
+      .normalize();
+
+    const refUp = Math.abs(_cTan.y) > 0.92 ? _cAltUp : _cUp;
+    _cNorm.crossVectors(_cTan, refUp).normalize();
+    _cBino.crossVectors(_cTan, _cNorm).normalize();
+
+    // Smooth taper to 0 at both RJ9 sockets so both ends plug cleanly straight into handset & phone base
+    const endFade = Math.min(1, t * 10) * Math.min(1, (1 - t) * 10);
+    const coilR = maxCoilR * endFade;
+    const coilAng = t * turns * Math.PI * 2;
+    const cosC = Math.cos(coilAng);
+    const sinC = Math.sin(coilAng);
+
+    _cCenter.set(
+      _cPos.x + (_cNorm.x * cosC + _cBino.x * sinC) * coilR,
+      _cPos.y + (_cNorm.y * cosC + _cBino.y * sinC) * coilR,
+      _cPos.z + (_cNorm.z * cosC + _cBino.z * sinC) * coilR
+    );
+
+    for (let j = 0; j <= CORD_RADIAL; j++) {
+      const phi = (j / CORD_RADIAL) * Math.PI * 2;
+      const cosP = Math.cos(phi);
+      const sinP = Math.sin(phi);
+      arr[vIdx++] = _cCenter.x + (_cNorm.x * cosP + _cBino.x * sinP) * tubeR;
+      arr[vIdx++] = _cCenter.y + (_cNorm.y * cosP + _cBino.y * sinP) * tubeR;
+      arr[vIdx++] = _cCenter.z + (_cNorm.z * cosP + _cBino.z * sinP) * tubeR;
+    }
+  }
+
+  posAttr.needsUpdate = true;
+  mesh.geometry.computeVertexNormals();
+}
+
+const openStageKeyMatCache = new Map<string, THREE.MeshStandardMaterial>();
+
+function getOpenStageKeyTopMaterial(
+  mainText: string,
+  subText: string,
+  maxAniso: number,
+  darkVariant = false
+): THREE.MeshStandardMaterial {
+  const cacheKey = `${mainText}|${subText}|${darkVariant}`;
+  const existing = openStageKeyMatCache.get(cacheKey);
+  if (existing) return existing;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 64);
+  if (darkVariant) {
+    grad.addColorStop(0, '#4b525c');
+    grad.addColorStop(1, '#2f353d');
+  } else {
+    grad.addColorStop(0, '#e5e9ef');
+    grad.addColorStop(0.55, '#cfd5de');
+    grad.addColorStop(1, '#adb5c1');
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 64);
+
+  // Subtle rim highlight
+  ctx.strokeStyle = darkVariant ? '#1f242a' : '#f8fafc';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(2, 2, 124, 60);
+
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = darkVariant ? '#f1f5f9' : '#11161d';
+  if (subText) {
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillText(mainText, 16, 33);
+    ctx.fillStyle = '#334155';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText(subText, 54, 35);
+  } else {
+    ctx.textAlign = 'center';
+    ctx.font = mainText.length > 2 ? 'bold 24px sans-serif' : 'bold 32px sans-serif';
+    ctx.fillText(mainText, 64, 33);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex,
+    roughness: 0.28,
+    metalness: 0.42,
+  });
+  openStageKeyMatCache.set(cacheKey, mat);
+  return mat;
+}
+
+let cachedPaperStripTex: THREE.CanvasTexture | null = null;
+
+function getOpenStagePaperStripTexture(maxAniso: number): THREE.CanvasTexture {
+  if (cachedPaperStripTex) return cachedPaperStripTex;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  // Glossy white/cool-grey 8-row OpenStage 15 T paper designation card
+  ctx.fillStyle = '#eef2f6';
+  ctx.fillRect(0, 0, 256, 512);
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, 250, 506);
+
+  const labels = [
+    'Line 1',
+    'Line 2',
+    'Operator 1100',
+    'Tower PPK',
+    'Transfer',
+    'Call Pickup',
+    'Call Forward',
+    'Redial / DND',
+  ];
+  const rowH = 512 / 8;
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < 8; i++) {
+    const y = i * rowH;
+    if (i > 0) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(8, y - 1, 240, 2);
+    }
+    ctx.fillStyle = '#1e293b';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(labels[i], 18, y + rowH / 2 + 1);
+  }
+
+  cachedPaperStripTex = new THREE.CanvasTexture(canvas);
+  cachedPaperStripTex.colorSpace = THREE.SRGBColorSpace;
+  cachedPaperStripTex.anisotropy = maxAniso;
+  return cachedPaperStripTex;
 }
 
 function createFaceplateTexture(title: string, subtitle: string, accent: string, maxAniso: number): THREE.CanvasTexture {
@@ -481,6 +1554,7 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
   const portAnchors = new Map<string, THREE.Vector3>();
   let screenMat: THREE.MeshStandardMaterial | undefined;
   let screenOnTexture: THREE.CanvasTexture | undefined;
+  let keyboardMat: THREE.MeshStandardMaterial | undefined;
   let ringHalo: THREE.Mesh | undefined;
   let labelOffset = new THREE.Vector3(0, 0.65, 0);
   let hitSize: [number, number, number] = [1.4, 0.6, 1.0];
@@ -674,150 +1748,528 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     portAnchors.set('mdf-lama:in-pstn', new THREE.Vector3(0.45, 0.3, 0.2));
     portAnchors.set('mdf-lama:out-tb', new THREE.Vector3(1.1, -0.25, 0.14));
   } else if (device.category === 'workstation-pc') {
-    // Workstation PC (Monitor + Stand + Screen + Tower + Keyboard + Mouse + Headset for Operator)
-    hitSize = [2.1, 1.25, 1.35];
-    labelOffset = new THREE.Vector3(0, 1.22, 0);
-    selectRadius = 1.1;
+    // ASUS TUF Gaming A15 (FA506) 3D Laptop Workstation (Front & Back Reference Parity)
+    hitSize = [2.0, 1.15, 1.35];
+    labelOffset = new THREE.Vector3(0, 1.18, -0.15);
+    selectRadius = 1.05;
 
     const screenKind =
       device.id === 'pc-maint' ? 'wbm' : device.id === 'pc-operator' ? 'attendant' : 'billing';
     screenOnTexture = createMonitorScreenTexture(screenKind, maxAniso);
 
-    // Monitor Stand Base & Arm
-    const standBase = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 0.36), brushedMetal);
-    standBase.position.set(0, 0.02, -0.15);
-    group.add(standBase);
+    const tufBodyMat = new THREE.MeshStandardMaterial({
+      color: 0x171a20,
+      roughness: 0.36,
+      metalness: 0.48,
+    });
+    const tufMatteTrim = new THREE.MeshStandardMaterial({
+      color: 0x111318,
+      roughness: 0.65,
+      metalness: 0.18,
+    });
+    const tufGlossEmblem = new THREE.MeshStandardMaterial({
+      color: 0x262c36,
+      roughness: 0.14,
+      metalness: 0.92,
+    });
 
-    const standNeck = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.38, 0.08), brushedMetal);
-    standNeck.position.set(0, 0.22, -0.24);
-    group.add(standNeck);
+    // 1. Laptop Lower Chassis Base (grounded flush on desk y = 0)
+    const baseChassis = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.068, 1.06), tufBodyMat);
+    baseChassis.position.set(0, 0.034, 0.05);
+    baseChassis.castShadow = true;
+    baseChassis.receiveShadow = true;
+    group.add(baseChassis);
 
-    // Monitor Housing
-    const bezel = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.82, 0.07), mattePlastic);
-    bezel.position.set(0, 0.65, -0.2);
-    bezel.castShadow = true;
-    group.add(bezel);
+    // Subtle beveled front chin lip
+    const frontLip = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.032, 0.05), tufMatteTrim);
+    frontLip.position.set(0, 0.022, 0.59);
+    group.add(frontLip);
 
-    // Glowing Procedural Screen
+    // 2. Top Keyboard Deck with Backlit WASD + Gomu Gomu no Mi & TUF/Ryzen Stickers
+    const kbTextures = createTufKeyboardDeckTexture(maxAniso);
+    keyboardMat = new THREE.MeshStandardMaterial({
+      map: kbTextures.albedo,
+      emissive: 0xdbeafe,
+      emissiveMap: kbTextures.emissive,
+      emissiveIntensity: 0.85,
+      roughness: 0.42,
+      metalness: 0.25,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    const kbDeck = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 1.02), keyboardMat);
+    kbDeck.rotation.x = -Math.PI / 2;
+    kbDeck.position.set(0, 0.0705, 0.05);
+    group.add(kbDeck);
+
+    // 3. Rear Honeycomb Dual Exhaust Vent Bar (visible from back POV)
+    const rearVentTex = createTufRearVentTexture(maxAniso);
+    const rearVentMat = new THREE.MeshStandardMaterial({
+      map: rearVentTex,
+      roughness: 0.5,
+      metalness: 0.35,
+    });
+    const rearVent = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 0.064), rearVentMat);
+    rearVent.rotation.y = Math.PI;
+    rearVent.position.set(0, 0.035, -0.484);
+    group.add(rearVent);
+
+    // 4. Raised Hinge Bridge + 3 TUF Status LEDs
+    const hingeLeft = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.048, 0.09), tufMatteTrim);
+    hingeLeft.position.set(-0.56, 0.08, -0.42);
+    group.add(hingeLeft);
+    const hingeRight = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.048, 0.09), tufMatteTrim);
+    hingeRight.position.set(0.56, 0.08, -0.42);
+    group.add(hingeRight);
+
+    // 3 status LEDs visible through lid trapezoid cutout
+    addLed(-0.08, 0.078, -0.44, 0xf8fafc, false);
+    addLed(0.0, 0.078, -0.44, 0x38bdf8, false);
+    addLed(0.08, 0.078, -0.44, 0x10b981, true);
+
+    // 5. Left-Side RJ45 Ethernet Port Housing (where UTP cable plugs in)
+    const ethPort = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.032, 0.085), tufMatteTrim);
+    ethPort.position.set(-0.785, 0.036, -0.18);
+    group.add(ethPort);
+
+    // 6. Articulated TUF Gaming A15 Display Lid Group (tilted open ~101 deg)
+    const lidGroup = new THREE.Group();
+    lidGroup.position.set(0, 0.076, -0.44);
+    lidGroup.rotation.x = -0.19;
+    group.add(lidGroup);
+
+    // Main brushed metal lid housing
+    const lidBody = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.94, 0.034), tufBodyMat);
+    lidBody.position.set(0, 0.47, 0);
+    lidBody.castShadow = true;
+    lidGroup.add(lidBody);
+
+    // Signature raised trapezoidal top webcam notch lip
+    const notchShape = new THREE.Shape();
+    notchShape.moveTo(-0.2, 0);
+    notchShape.lineTo(0.2, 0);
+    notchShape.lineTo(0.16, 0.028);
+    notchShape.lineTo(-0.16, 0.028);
+    notchShape.closePath();
+    const notchGeo = new THREE.ExtrudeGeometry(notchShape, { depth: 0.032, bevelEnabled: false });
+    notchGeo.translate(0, 0.94, -0.016);
+    const webcamNotch = new THREE.Mesh(notchGeo, tufBodyMat);
+    lidGroup.add(webcamNotch);
+
+    // Front Bezel Plane (ASUS wordmark + 144Hz Adaptive SYNC sticker)
+    const frontBezelTex = createTufFrontBezelTexture(maxAniso);
+    const frontBezelMat = new THREE.MeshStandardMaterial({
+      map: frontBezelTex,
+      roughness: 0.48,
+      metalness: 0.22,
+    });
+    const frontBezel = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 0.935), frontBezelMat);
+    frontBezel.position.set(0, 0.47, 0.019);
+    lidGroup.add(frontBezel);
+
+    // Live Procedural Glowing Display Screen (WBM / Attendant / Billing)
+    // Positioned cleanly ahead of frontBezel with negative polygonOffset so it stays brightly lit from every camera distance
     screenMat = new THREE.MeshStandardMaterial({
       map: screenOnTexture,
       emissive: 0xffffff,
       emissiveMap: screenOnTexture,
-      emissiveIntensity: 0.65,
-      roughness: 0.22,
-      metalness: 0.05,
+      emissiveIntensity: 0.95,
+      roughness: 0.18,
+      metalness: 0.04,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     });
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.74), screenMat);
-    screen.position.set(0, 0.65, -0.16);
-    group.add(screen);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.44, 0.775), screenMat);
+    screen.position.set(0, 0.505, 0.025);
+    lidGroup.add(screen);
 
-    // Desktop PC Tower on right side
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.84, 0.78), darkChassis);
-    tower.position.set(0.95, 0.42, -0.15);
-    tower.castShadow = true;
-    group.add(tower);
+    // Back Lid Plate ("You Noob" sticker + X-facet brushed metal + micro-dot wings + TUF emblem)
+    const backLidTex = createTufBackLidTexture(maxAniso);
+    const backLidMat = new THREE.MeshStandardMaterial({
+      map: backLidTex,
+      roughness: 0.34,
+      metalness: 0.52,
+    });
+    const backLid = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 0.935), backLidMat);
+    backLid.rotation.y = Math.PI;
+    backLid.position.set(0, 0.47, -0.0195);
+    lidGroup.add(backLid);
 
-    addLed(0.95, 0.72, 0.25, 0x38bdf8, false);
-    addLed(0.95, 0.64, 0.25, 0x10b981, true);
+    // Subtle 3D Raised Glossy Metallic TUF Shield Center Accents on Back Lid
+    const tufShieldL = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.11, 0.008), tufGlossEmblem);
+    tufShieldL.position.set(-0.04, 0.46, -0.024);
+    tufShieldL.rotation.z = -0.08;
+    const tufShieldR = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.11, 0.008), tufGlossEmblem);
+    tufShieldR.position.set(0.04, 0.46, -0.024);
+    tufShieldR.rotation.z = 0.08;
+    lidGroup.add(tufShieldL, tufShieldR);
 
-    // Keyboard & Mouse
-    const kb = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.04, 0.28), mattePlastic);
-    kb.position.set(-0.08, 0.02, 0.34);
-    group.add(kb);
+    // 7. Companion Gaming Mouse beside the TUF Laptop
+    const mouseBody = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.052, 0.25), tufMatteTrim);
+    mouseBody.position.set(0.95, 0.026, 0.16);
+    mouseBody.castShadow = true;
+    group.add(mouseBody);
+    const mouseWheel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.014, 0.014, 0.02, 10),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.9 })
+    );
+    mouseWheel.rotation.z = Math.PI / 2;
+    mouseWheel.position.set(0.95, 0.052, 0.09);
+    group.add(mouseWheel);
 
-    const mouse = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.22), mattePlastic);
-    mouse.position.set(0.5, 0.02, 0.34);
-    group.add(mouse);
-
-    // Operator Headset on PC Operator
+    // Operator Headset next to PC Operator
     if (device.id === 'pc-operator') {
       const headsetBand = new THREE.Mesh(
         new THREE.TorusGeometry(0.14, 0.022, 8, 18, Math.PI),
         new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35 })
       );
-      headsetBand.position.set(-0.85, 0.22, 0.1);
+      headsetBand.position.set(-1.02, 0.22, 0.08);
       group.add(headsetBand);
       const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.09, 0.36, 12), brushedMetal);
-      stand.position.set(-0.85, 0.18, 0.1);
+      stand.position.set(-1.02, 0.18, 0.08);
       group.add(stand);
     }
 
-    portAnchors.set(`${device.id}:eth0`, new THREE.Vector3(0.95, 0.16, -0.56));
-  } else {
-    // Endpoint Telephone (Unify CP 200/205, SIP 3rd-Party, or Analog UP0)
-    hitSize = [1.05, 0.55, 0.95];
-    labelOffset = new THREE.Vector3(0, 0.62, 0);
-    selectRadius = 0.65;
+    portAnchors.set(`${device.id}:eth0`, new THREE.Vector3(-0.79, 0.036, -0.18));
+  }
 
-    const isAnalog = device.id === 'phone-analog';
-    const isSip3p = device.id === 'phone-tu';
-    const bodyCol = isAnalog ? 0x334155 : isSip3p ? 0x1e293b : 0x172033;
+  let phoneLcd: PhoneLcdSurface | undefined;
+  let handsetMesh: THREE.Mesh | undefined;
+  let restingCoilMesh: THREE.Mesh | undefined;
+  let handsetBaseJackLocal: THREE.Vector3 | undefined;
 
-    // Sloped Desk Phone Chassis
-    const base = new THREE.Mesh(
-      new THREE.BoxGeometry(0.76, 0.16, 0.64),
-      new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.52, metalness: 0.22 })
-    );
-    base.position.set(0, 0.1, 0);
-    base.rotation.x = 0.22;
-    base.castShadow = true;
-    group.add(base);
+  if (device.category === 'endpoint-phone') {
+    // Siemens / Unify OpenStage 15 T Digital Handset (Lava Black & Satin Silver Reference Parity)
+    hitSize = [1.18, 0.56, 1.02];
+    labelOffset = new THREE.Vector3(0, 0.64, -0.05);
+    selectRadius = 0.68;
 
-    // Sculpted Handset (Bridge + Ear + Mouth cups)
-    const handsetGroup = new THREE.Group();
-    handsetGroup.position.set(-0.24, 0.22, -0.02);
-    handsetGroup.rotation.x = 0.22;
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 0.54), mattePlastic);
-    const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.08, 14), mattePlastic);
-    ear.position.set(0, -0.02, -0.22);
-    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.08, 14), mattePlastic);
-    mouth.position.set(0, -0.02, 0.22);
-    handsetGroup.add(grip, ear, mouth);
-    group.add(handsetGroup);
+    const lavaBodyMat = new THREE.MeshStandardMaterial({
+      color: 0x262a30,
+      roughness: 0.44,
+      metalness: 0.22,
+    });
+    const lavaDarkMat = new THREE.MeshStandardMaterial({
+      color: 0x171a1f,
+      roughness: 0.56,
+      metalness: 0.18,
+    });
+    const silverTrimMat = new THREE.MeshStandardMaterial({
+      color: 0x9aa2ad,
+      roughness: 0.3,
+      metalness: 0.72,
+    });
+    const keySideMat = new THREE.MeshStandardMaterial({
+      color: 0xbac2cd,
+      roughness: 0.28,
+      metalness: 0.55,
+    });
 
-    // Backlit LCD Screen (for IP Phones)
-    if (!isAnalog) {
-      const extLabel = device.shortName.match(/\d{4}/)?.[0] || 'CP205';
-      screenOnTexture = createPhoneLcdTexture(extLabel, maxAniso);
-      screenMat = new THREE.MeshStandardMaterial({
-        map: screenOnTexture,
-        emissive: 0x38bdf8,
-        emissiveMap: screenOnTexture,
-        emissiveIntensity: 0.6,
-        roughness: 0.25,
-      });
-      const lcd = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.2), screenMat);
-      lcd.position.set(0.12, 0.22, -0.14);
-      lcd.rotation.x = -Math.PI / 2 + 0.22;
-      group.add(lcd);
-    }
+    // 1. Sculpted OpenStage 15 T Wedge + Curved Waterfall Stand Body (ExtrudeGeometry)
+    const bodyWidth = 0.96;
+    const bodyProfile = new THREE.Shape();
+    // Profile in (u = world +Z front, v = world +Y up)
+    bodyProfile.moveTo(0.42, 0.0);
+    bodyProfile.lineTo(0.42, 0.055);
+    bodyProfile.lineTo(-0.27, 0.282);
+    bodyProfile.quadraticCurveTo(-0.355, 0.305, -0.39, 0.215);
+    bodyProfile.lineTo(-0.425, 0.025);
+    bodyProfile.lineTo(-0.405, 0.0);
+    bodyProfile.lineTo(-0.32, 0.0);
+    bodyProfile.lineTo(-0.275, 0.145);
+    bodyProfile.quadraticCurveTo(-0.18, 0.17, 0.08, 0.038);
+    bodyProfile.lineTo(0.16, 0.0);
+    bodyProfile.closePath();
 
-    // Keypad Grid (12 tactile keys)
-    const keyMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.4, metalness: 0.3 });
+    const bodyGeo = new THREE.ExtrudeGeometry(bodyProfile, {
+      depth: bodyWidth,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.01,
+      bevelSegments: 3,
+    });
+    bodyGeo.translate(0, 0, -bodyWidth / 2);
+    bodyGeo.rotateY(-Math.PI / 2);
+    const bodyMesh = new THREE.Mesh(bodyGeo, lavaBodyMat);
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    group.add(bodyMesh);
+
+    // Signature OpenStage satin-silver side accent bands (matching reference right/left profile)
+    const sideAccentShape = new THREE.Shape();
+    sideAccentShape.moveTo(0.405, 0.018);
+    sideAccentShape.lineTo(0.405, 0.044);
+    sideAccentShape.lineTo(-0.265, 0.264);
+    sideAccentShape.quadraticCurveTo(-0.34, 0.285, -0.372, 0.205);
+    sideAccentShape.lineTo(-0.404, 0.032);
+    sideAccentShape.lineTo(-0.378, 0.032);
+    sideAccentShape.lineTo(-0.348, 0.196);
+    sideAccentShape.quadraticCurveTo(-0.322, 0.256, -0.258, 0.24);
+    sideAccentShape.lineTo(0.405, 0.018);
+    const sideAccentGeo = new THREE.ExtrudeGeometry(sideAccentShape, {
+      depth: 0.01,
+      bevelEnabled: false,
+    });
+    sideAccentGeo.rotateY(-Math.PI / 2);
+
+    const rightAccent = new THREE.Mesh(sideAccentGeo, silverTrimMat);
+    rightAccent.position.set(bodyWidth / 2 + 0.011, 0, 0);
+    group.add(rightAccent);
+
+    const leftAccent = new THREE.Mesh(sideAccentGeo, silverTrimMat);
+    leftAccent.position.set(-bodyWidth / 2 - 0.001, 0, 0);
+    group.add(leftAccent);
+
+    // Front satin-silver lower chin trim strip + pinhole microphone dot
+    const frontSilverStrip = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth - 0.02, 0.024, 0.016), silverTrimMat);
+    frontSilverStrip.position.set(0, 0.028, 0.426);
+    group.add(frontSilverStrip);
+    const micHole = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.01, 8), lavaDarkMat);
+    micHole.rotation.x = Math.PI / 2;
+    micHole.position.set(0.38, 0.028, 0.435);
+    group.add(micHole);
+
+    // 2. Sloped Control Deck Group (100% flush with the chassis top slope!)
+    const deckAngle = Math.atan2(0.282 - 0.055, 0.42 - -0.27); // ~0.3178 rad
+    const deckGroup = new THREE.Group();
+    deckGroup.position.set(0, 0.1685, 0.075);
+    deckGroup.rotation.x = deckAngle;
+    group.add(deckGroup);
+
+    // Subtle dark satin recessed control field on right half
+    const controlField = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.006, 0.67), lavaDarkMat);
+    controlField.position.set(0.13, 0.003, 0.0);
+    deckGroup.add(controlField);
+
+    // Metallic grey horizontal accent bar underneath LCD (holds the 5 feature keys)
+    const featureBar = new THREE.Mesh(new THREE.BoxGeometry(0.61, 0.009, 0.068), silverTrimMat);
+    featureBar.position.set(0.13, 0.006, -0.092);
+    deckGroup.add(featureBar);
+
+    // 3. Raised Angled OpenStage 15 T LCD Housing Pod + Live Dynamic Monochrome LCD
+    const lcdPodGroup = new THREE.Group();
+    lcdPodGroup.position.set(0.13, 0.028, -0.232);
+    lcdPodGroup.rotation.x = 0.16; // Slightly steeper angle toward user for effortless reading
+    deckGroup.add(lcdPodGroup);
+
+    const lcdPodOuter = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.056, 0.195), lavaBodyMat);
+    lcdPodOuter.castShadow = true;
+    lcdPodGroup.add(lcdPodOuter);
+
+    const lcdBezelInset = new THREE.Mesh(new THREE.BoxGeometry(0.495, 0.012, 0.168), lavaDarkMat);
+    lcdBezelInset.position.set(0, 0.026, 0.003);
+    lcdPodGroup.add(lcdBezelInset);
+
+    // High-Res Dynamic Live LCD Canvas (768x224) matching exact OpenStage 15 T 2-line template
+    const lcdCanvas = document.createElement('canvas');
+    lcdCanvas.width = 768;
+    lcdCanvas.height = 224;
+    const lcdCtx = lcdCanvas.getContext('2d')!;
+    const extMatch = device.shortName.match(/\d{4}/)?.[0] || '1201';
+    drawOpenStage15TLcd(lcdCtx, 768, 224, {
+      timeStr: '13:15',
+      dateStr: 'TUE 8 DEC 26',
+      extNumber: extMatch,
+      extName: device.name,
+      powered: true,
+      registered: true,
+    });
+    const lcdTexture = new THREE.CanvasTexture(lcdCanvas);
+    lcdTexture.colorSpace = THREE.SRGBColorSpace;
+    lcdTexture.anisotropy = maxAniso;
+    screenOnTexture = lcdTexture;
+    phoneLcd = {
+      canvas: lcdCanvas,
+      ctx: lcdCtx,
+      texture: lcdTexture,
+      lastKey: '',
+    };
+
+    screenMat = new THREE.MeshStandardMaterial({
+      map: lcdTexture,
+      emissive: 0xffffff,
+      emissiveMap: lcdTexture,
+      emissiveIntensity: 0.88,
+      roughness: 0.18,
+      metalness: 0.04,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const lcdPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.49, 0.152), screenMat);
+    lcdPlane.rotation.x = -Math.PI / 2;
+    lcdPlane.position.set(0, 0.035, 0.003);
+    lcdPodGroup.add(lcdPlane);
+
+    // Helper to place a tactile 3D metallic silver key with crisp printed legend on top
+    const addSilverKey = (
+      x: number,
+      z: number,
+      w: number,
+      d: number,
+      mainText: string,
+      subText = '',
+      darkVariant = false
+    ) => {
+      const topMat = getOpenStageKeyTopMaterial(mainText, subText, maxAniso, darkVariant);
+      const sideMat = darkVariant ? lavaDarkMat : keySideMat;
+      const keyMesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.015, d), [
+        sideMat,
+        sideMat,
+        topMat,
+        sideMat,
+        sideMat,
+        sideMat,
+      ]);
+      keyMesh.position.set(x, 0.014, z);
+      keyMesh.castShadow = true;
+      deckGroup.add(keyMesh);
+    };
+
+    // 4. Upper Horizontal Feature Keys (Volume -, Speakerphone, Volume +, Messages, Menu)
+    addSilverKey(-0.105, -0.092, 0.082, 0.034, '−');
+    addSilverKey(-0.008, -0.092, 0.082, 0.034, '🔊');
+    addSilverKey(0.089, -0.092, 0.082, 0.034, '+');
+    addSilverKey(0.242, -0.092, 0.098, 0.034, '✉');
+    addSilverKey(0.354, -0.092, 0.098, 0.034, '≡');
+
+    // 5. Standard 12-Key Silver Metallic Dialpad (3 x 4)
+    const keypadRows: [string, string][][] = [
+      [
+        ['1', ''],
+        ['2', 'abc'],
+        ['3', 'def'],
+      ],
+      [
+        ['4', 'ghi'],
+        ['5', 'jkl'],
+        ['6', 'mno'],
+      ],
+      [
+        ['7', 'pqrs'],
+        ['8', 'tuv'],
+        ['9', 'wxyz'],
+      ],
+      [
+        ['*', ''],
+        ['0', '+'],
+        ['#', ''],
+      ],
+    ];
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 3; c++) {
-        const key = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.045), keyMat);
-        key.position.set(0.02 + c * 0.095, 0.17 - r * 0.014, 0.04 + r * 0.068);
-        key.rotation.x = 0.22;
-        group.add(key);
+        const [main, sub] = keypadRows[r][c];
+        addSilverKey(-0.105 + c * 0.097, -0.012 + r * 0.058, 0.082, 0.042, main, sub);
       }
     }
 
-    // LED indicator
-    addLed(0.31, 0.24, -0.24, 0x10b981, true);
+    // 6. Bottom 3 Navigation Keys (▲, OK, ▼)
+    addSilverKey(-0.105, 0.242, 0.082, 0.036, '▲');
+    addSilverKey(-0.008, 0.242, 0.082, 0.036, 'OK');
+    addSilverKey(0.089, 0.242, 0.082, 0.036, '▼');
+
+    // 7. Right Side: 8-Row White Paper Designation Strip + 8 Programmable Keys with Red LEDs
+    const paperStripTex = getOpenStagePaperStripTexture(maxAniso);
+    const paperStripMat = new THREE.MeshStandardMaterial({
+      map: paperStripTex,
+      roughness: 0.32,
+      metalness: 0.06,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    const paperStrip = new THREE.Mesh(new THREE.PlaneGeometry(0.155, 0.285), paperStripMat);
+    paperStrip.rotation.x = -Math.PI / 2;
+    paperStrip.position.set(0.258, 0.0095, 0.118);
+    deckGroup.add(paperStrip);
+
+    // 8 Programmable Feature Keys beside paper strip + integrated red LED indicators
+    for (let i = 0; i < 8; i++) {
+      const kz = -0.01 + i * 0.0365;
+      const pKey = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.015, 0.022), keySideMat);
+      pKey.position.set(0.382, 0.013, kz);
+      deckGroup.add(pKey);
+
+      // Tiny recessed red LED dot on each programmable key (first two active line LEDs)
+      const ledMat = new THREE.MeshStandardMaterial({
+        color: i < 2 ? 0xef4444 : 0x3b1717,
+        emissive: 0xef4444,
+        emissiveIntensity: i === 0 ? 1.4 : i === 1 ? 0.65 : 0.0,
+        roughness: 0.2,
+      });
+      if (i === 0) powerLeds.push(ledMat);
+      if (i === 1) activityLeds.push(ledMat);
+      const keyLed = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.006, 0.008), ledMat);
+      keyLed.position.set(0.362, 0.021, kz);
+      deckGroup.add(keyLed);
+    }
+
+    // 8. Left Recessed Handset Cradle (with visible hookswitch plunger when handset is lifted!)
+    const cradleBay = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.012, 0.65), lavaDarkMat);
+    cradleBay.position.set(-0.33, 0.003, 0.0);
+    deckGroup.add(cradleBay);
+
+    // Subtle hookswitch tab + cradle speaker wells visible when handset is off-hook
+    const hookSwitch = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.022, 0.042), lavaBodyMat);
+    hookSwitch.position.set(-0.33, 0.012, -0.15);
+    deckGroup.add(hookSwitch);
+
+    // Sculpted arched handset spine (ExtrudeGeometry side silhouette matching reference curve)
+    const hsGeo = createOpenStageHandsetGeometry(0.155);
+    const handsetMat = new THREE.MeshStandardMaterial({
+      color: 0x22262c,
+      roughness: 0.38,
+      metalness: 0.26,
+    });
+    handsetMesh = new THREE.Mesh(hsGeo, handsetMat);
+    handsetMesh.position.set(-0.33, 0.004, 0.0);
+    handsetMesh.castShadow = true;
+    deckGroup.add(handsetMesh);
+
+    // Left-flank RJ9 handset cord socket boot on the phone base (anchor for both resting & lifted cords)
+    handsetBaseJackLocal = new THREE.Vector3(-0.485, 0.055, -0.02);
+    const baseCordSocket = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.026, 0.034), lavaDarkMat);
+    baseCordSocket.position.copy(handsetBaseJackLocal);
+    group.add(baseCordSocket);
+
+    // 9. Iconic Black Coiled Spiral Handset Cord looping from lower-left mouthpiece into left RJ9 socket
+    const coilPoints: THREE.Vector3[] = [];
+    const totalTurns = 10;
+    const totalSamples = 88;
+    for (let i = 0; i <= totalSamples; i++) {
+      const t = i / totalSamples;
+      // Path curves from handset bottom jack (-0.36, 0.06, 0.36) out to left (-0.56) and back into RJ9 socket (-0.485, 0.055, -0.02)
+      const cx = -0.36 - Math.sin(t * Math.PI) * 0.19 - t * 0.125;
+      const cy = 0.055 + Math.sin(t * Math.PI) * 0.022;
+      const cz = 0.36 - t * 0.38;
+      const coilRadius = t > 0.08 && t < 0.92 ? 0.03 : 0.005;
+      const angle = t * totalTurns * Math.PI * 2;
+      coilPoints.push(
+        new THREE.Vector3(
+          cx + Math.cos(angle) * coilRadius * 0.65,
+          cy + Math.sin(angle) * coilRadius,
+          cz + Math.cos(angle) * coilRadius * 0.45
+        )
+      );
+    }
+    const coilCurve = new THREE.CatmullRomCurve3(coilPoints);
+    const coilGeo = new THREE.TubeGeometry(coilCurve, 96, 0.0085, 6, false);
+    restingCoilMesh = new THREE.Mesh(coilGeo, lavaDarkMat);
+    restingCoilMesh.castShadow = true;
+    group.add(restingCoilMesh);
 
     // Ringing yellow halo (visible when phone is ringing!)
     ringHalo = new THREE.Mesh(
-      new THREE.RingGeometry(0.46, 0.58, 28),
+      new THREE.RingGeometry(0.56, 0.68, 32),
       new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
     );
     ringHalo.rotation.x = -Math.PI / 2;
-    ringHalo.position.y = 0.02;
+    ringHalo.position.y = 0.018;
     ringHalo.visible = false;
     group.add(ringHalo);
 
     const port = device.ports[0];
-    portAnchors.set(port.id, new THREE.Vector3(0, 0.1, -0.34));
+    portAnchors.set(port.id, new THREE.Vector3(0, 0.08, -0.41));
   }
 
   // Selection Indicator Ring on base
@@ -847,6 +2299,11 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     activityLeds,
     screenMat,
     screenOnTexture,
+    phoneLcd,
+    handsetMesh,
+    restingCoilMesh,
+    handsetBaseJackLocal,
+    keyboardMat,
     ringHalo,
     selectRing,
     portAnchors,

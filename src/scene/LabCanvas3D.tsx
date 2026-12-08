@@ -5,7 +5,32 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CABLE_COLOR_HEX, HARDWARE_DEVICES } from '../data/hardwareCatalog';
 import { isDevicePowered, isPhoneRegistered, usePbxStore } from '../store/usePbxStore';
 import type { CameraPresetId } from '../types/pbx';
-import { buildHardwareDeviceRig, buildLabRoomEnvironment, type DeviceMeshRig } from './labModels';
+import {
+  buildFirstPersonLeftEarHandset,
+  buildHardwareDeviceRig,
+  buildLabRoomEnvironment,
+  createDynamicCoiledCordMesh,
+  drawOpenStage15TLcd,
+  updateDynamicCoiledCordMesh,
+  type DeviceMeshRig,
+} from './labModels';
+
+const LCD_DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const LCD_MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+function formatPhoneClockOpenStage(d: Date): { timeStr: string; dateStr: string } {
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const sep = d.getSeconds() % 2 === 0 ? ':' : ' ';
+  const dayName = LCD_DAYS[d.getDay()];
+  const dayNum = d.getDate();
+  const monthName = LCD_MONTHS[d.getMonth()];
+  const yy = String(d.getFullYear()).slice(-2);
+  return {
+    timeStr: `${hh}${sep}${mm}`,
+    dateStr: `${dayName} ${dayNum} ${monthName} ${yy}`,
+  };
+}
 
 interface ProjectedLabel {
   id: string;
@@ -36,6 +61,52 @@ const _vec3A = new THREE.Vector3();
 const _vec3B = new THREE.Vector3();
 const _camGoalPos = new THREE.Vector3();
 const _camGoalTarget = new THREE.Vector3();
+const _cordStart = new THREE.Vector3();
+const _cordEnd = new THREE.Vector3();
+
+function getDeviceFocusView(deviceId: string): { pos: [number, number, number]; target: [number, number, number] } | null {
+  const dev = HARDWARE_DEVICES.find((d) => d.id === deviceId);
+  if (!dev) return null;
+  const [x, y, z] = dev.position;
+
+  switch (dev.category) {
+    case 'workstation-pc':
+      return {
+        pos: [x, y + 1.05, z + 2.05],
+        target: [x, y + 0.42, z - 0.12],
+      };
+    case 'endpoint-phone':
+      return {
+        pos: [x + 0.12, y + 0.84, z + 1.04],
+        target: [x + 0.08, y + 0.19, z - 0.08],
+      };
+    case 'core-pabx':
+      return {
+        pos: [x + 0.25, y + 0.35, z + 3.0],
+        target: [x, y + 0.05, z],
+      };
+    case 'network-switch':
+      return {
+        pos: [x + 0.2, y + 0.35, z + 2.9],
+        target: [x, y + 0.05, z],
+      };
+    case 'provider-trunk':
+      return {
+        pos: [x + (x < 0 ? 0.35 : 0), y + 0.25, z + 2.85],
+        target: [x, y, z],
+      };
+    case 'passive-mdf':
+      return {
+        pos: [x, y + 0.28, z + 2.9],
+        target: [x, y + 0.05, z],
+      };
+    default:
+      return {
+        pos: [x, y + 1.0, z + 3.0],
+        target: [x, y, z],
+      };
+  }
+}
 
 function detectSoftwareGl(): boolean {
   try {
@@ -54,12 +125,20 @@ function detectSoftwareGl(): boolean {
 
 export const LabCanvas3D: React.FC = () => {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const focusDeviceRef = useRef<((deviceId: string) => void) | null>(null);
   const [labels, setLabels] = useState<ProjectedLabel[]>([]);
   const [webglError, setWebglError] = useState<string | null>(null);
 
   const show3dLabels = usePbxStore((s) => s.show3dLabels);
   const vrMode = usePbxStore((s) => s.vrMode);
   const selectDevice = usePbxStore((s) => s.selectDevice);
+  const selectedDeviceId = usePbxStore((s) => s.selectedDeviceId);
+  const phones = usePbxStore((s) => s.phones);
+  const togglePhoneOffHook = usePbxStore((s) => s.togglePhoneOffHook);
+
+  const activeOffHookPhone = phones.find((p) => p.offHook);
+  const selectedPhone = phones.find((p) => p.deviceId === selectedDeviceId);
+  const hudPhone = activeOffHookPhone || selectedPhone;
 
   useEffect(() => {
     const container = mountRef.current;
@@ -104,16 +183,26 @@ export const LabCanvas3D: React.FC = () => {
     const camera = new THREE.PerspectiveCamera(
       46,
       (container.clientWidth || 800) / (container.clientHeight || 600),
-      0.1,
+      0.05,
       90
     );
     camera.position.set(...CAMERA_PRESETS.isometric.pos);
+    scene.add(camera);
+
+    // First-person left-ear OpenStage 15 T handset + live stretched coiled cord to desk phone base
+    const { root: fpHandset, cordAnchor: fpCordAnchor } = buildFirstPersonLeftEarHandset();
+    camera.add(fpHandset);
+    const liveHandsetCord = createDynamicCoiledCordMesh();
+    scene.add(liveHandsetCord);
+    let handsetLiftT = 0;
+    let lastOffHookDeviceId: string | null = null;
+    let activeCordDeviceId: string | null = null;
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.07;
     controls.maxPolarAngle = Math.PI / 2 - 0.04;
-    controls.minDistance = 2.0;
+    controls.minDistance = 0.85;
     controls.maxDistance = 24.0;
     controls.target.set(...CAMERA_PRESETS.isometric.target);
     controls.update();
@@ -236,9 +325,26 @@ export const LabCanvas3D: React.FC = () => {
     let lastVrMode = usePbxStore.getState().vrMode;
     let vrYaw = 0;
     let vrPitch = -0.15;
+    let vrGoalYaw = 0;
+    let vrGoalPitch = -0.15;
     let vrDragging = false;
     let vrLastX = 0;
     let vrLastY = 0;
+
+    const focusOnDevice = (deviceId: string) => {
+      const view = getDeviceFocusView(deviceId);
+      if (!view) return;
+      _camGoalPos.set(...view.pos);
+      _camGoalTarget.set(...view.target);
+      const dx = view.target[0] - view.pos[0];
+      const dy = view.target[1] - view.pos[1];
+      const dz = view.target[2] - view.pos[2];
+      const horiz = Math.hypot(dx, dz) || 0.001;
+      vrGoalYaw = Math.atan2(dx, -dz);
+      vrGoalPitch = THREE.MathUtils.clamp(Math.atan2(dy, horiz), -1.1, 0.85);
+      transitioning = true;
+    };
+    focusDeviceRef.current = focusOnDevice;
 
     controls.addEventListener('start', () => {
       transitioning = false;
@@ -269,6 +375,7 @@ export const LabCanvas3D: React.FC = () => {
 
     const onPointerMove = (e: PointerEvent) => {
       if (usePbxStore.getState().vrMode && vrDragging) {
+        transitioning = false;
         vrYaw -= (e.clientX - vrLastX) * 0.0045;
         vrPitch = THREE.MathUtils.clamp(vrPitch - (e.clientY - vrLastY) * 0.0035, -1.1, 0.85);
         vrLastX = e.clientX;
@@ -295,6 +402,7 @@ export const LabCanvas3D: React.FC = () => {
         const deviceId = hits[0].object.userData.deviceId as string;
         if (deviceId) {
           usePbxStore.getState().selectDevice(deviceId, true);
+          focusOnDevice(deviceId);
         }
       }
     };
@@ -379,6 +487,22 @@ export const LabCanvas3D: React.FC = () => {
       }
 
       if (state.vrMode) {
+        if (transitioning) {
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, _camGoalPos.x, 4.5, dt);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, _camGoalPos.y, 4.5, dt);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, _camGoalPos.z, 4.5, dt);
+          // Shortest angular delta for yaw
+          const yawDelta = Math.atan2(Math.sin(vrGoalYaw - vrYaw), Math.cos(vrGoalYaw - vrYaw));
+          vrYaw += yawDelta * (1 - Math.exp(-5.0 * dt));
+          vrPitch = THREE.MathUtils.damp(vrPitch, vrGoalPitch, 5.0, dt);
+          if (
+            camera.position.distanceTo(_camGoalPos) < 0.04 &&
+            Math.abs(yawDelta) < 0.01 &&
+            Math.abs(vrGoalPitch - vrPitch) < 0.01
+          ) {
+            transitioning = false;
+          }
+        }
         const lx = Math.sin(vrYaw) * Math.cos(vrPitch);
         const ly = Math.sin(vrPitch);
         const lz = -Math.cos(vrYaw) * Math.cos(vrPitch);
@@ -407,26 +531,124 @@ export const LabCanvas3D: React.FC = () => {
         state.activeCalls.filter((c) => c.status === 'ringing').flatMap((c) => c.targetExtensions)
       );
 
-      // Update Device LEDs, Screens, Ringing Halos, Selection Rings
+      // Update Device LEDs, Screens, OpenStage 15 T Live LCDs, Ringing Halos, Selection Rings
       const pulseWave = 0.5 + 0.5 * Math.sin(now * 0.008);
+      const clockNow = new Date();
+      const clockSecKey = Math.floor(clockNow.getTime() / 1000);
+      const { timeStr, dateStr } = formatPhoneClockOpenStage(clockNow);
+
+      // Detect active off-hook phone for immersive Left-Ear Handset POV + Live Connected Coiled Cord
+      const liftedPhone = state.phones.find((p) => p.offHook);
+      const liftedDevId = liftedPhone ? liftedPhone.deviceId : null;
+      if (liftedDevId) {
+        activeCordDeviceId = liftedDevId;
+        if (liftedDevId !== lastOffHookDeviceId) {
+          focusOnDevice(liftedDevId);
+        }
+      }
+      lastOffHookDeviceId = liftedDevId;
+
+      const targetLift = liftedDevId ? 1 : 0;
+      handsetLiftT = THREE.MathUtils.damp(handsetLiftT, targetLift, 7.5, dt);
+      if (handsetLiftT > 0.01 && activeCordDeviceId) {
+        fpHandset.visible = true;
+        const swayX = Math.sin(now * 0.0021) * 0.0035 * handsetLiftT;
+        const swayY = Math.cos(now * 0.0017) * 0.003 * handsetLiftT;
+        // Sweep from below-left (-0.40, -0.48, -0.28) up into natural left-ear holding pose
+        fpHandset.position.set(
+          THREE.MathUtils.lerp(-0.4, -0.23, handsetLiftT) + swayX,
+          THREE.MathUtils.lerp(-0.48, -0.055, handsetLiftT) + swayY,
+          THREE.MathUtils.lerp(-0.28, -0.175, handsetLiftT)
+        );
+        fpHandset.rotation.set(
+          THREE.MathUtils.lerp(-0.85, -0.36, handsetLiftT),
+          THREE.MathUtils.lerp(0.18, -0.22, handsetLiftT),
+          THREE.MathUtils.lerp(0.35, 0.08, handsetLiftT)
+        );
+
+        // Update camera world matrix first so the coiled cord stays 100% welded to mouthpiece with 0-frame lag
+        camera.updateMatrixWorld(true);
+        const liftedRig = rigs.get(activeCordDeviceId);
+        if (liftedRig?.handsetBaseJackLocal) {
+          fpCordAnchor.getWorldPosition(_cordStart);
+          _cordEnd.copy(liftedRig.handsetBaseJackLocal).applyMatrix4(liftedRig.group.matrixWorld);
+          updateDynamicCoiledCordMesh(liveHandsetCord, _cordStart, _cordEnd);
+          liveHandsetCord.visible = true;
+        } else {
+          liveHandsetCord.visible = false;
+        }
+      } else {
+        fpHandset.visible = false;
+        liveHandsetCord.visible = false;
+        activeCordDeviceId = null;
+      }
+
       rigs.forEach((rig) => {
         const powered = isDevicePowered(rig.deviceId, state.power);
+        const ph = rig.phoneLcd || rig.ringHalo ? state.phones.find((p) => p.deviceId === rig.deviceId) : undefined;
+        const isRinging = !!(ph && ringingExts.has(ph.subscriberNumber) && powered);
+
+        // Hide desk handset & resting coiled cord while lifted to user's left ear (replaced by live stretched cord)
+        const isHandsetActive = !!(
+          ph &&
+          (ph.offHook || (rig.deviceId === activeCordDeviceId && handsetLiftT > 0.01))
+        );
+        if (rig.handsetMesh && ph) {
+          rig.handsetMesh.visible = !isHandsetActive;
+        }
+        if (rig.restingCoilMesh && ph) {
+          rig.restingCoilMesh.visible = !isHandsetActive;
+        }
+
         rig.powerLeds.forEach((m) => {
           m.emissiveIntensity = powered ? 1.5 : 0.0;
-          m.color.setHex(powered ? 0x10b981 : 0x1e293b);
+          if (!rig.phoneLcd) {
+            m.color.setHex(powered ? 0x10b981 : 0x1e293b);
+          }
         });
         rig.activityLeds.forEach((m) => {
           m.emissiveIntensity = powered ? 0.5 + pulseWave * 1.1 : 0.0;
         });
+
+        // Live OpenStage 15 T LCD Screen (Exact Reference 2-Line Template)
+        if (rig.phoneLcd && ph) {
+          const ext = state.extensions.find((e) => e.callno === ph.subscriberNumber);
+          const reg = isPhoneRegistered(ph, state);
+          const extNumber = ph.subscriberNumber || '----';
+          const extName = ext?.displayName || ph.name;
+          const lcdKey = `${clockSecKey}|${powered ? 1 : 0}|${isRinging ? 1 : 0}|${ph.offHook ? 1 : 0}|${ph.dialBuffer}|${reg.registered ? 1 : 0}|${extNumber}|${extName}`;
+          if (rig.phoneLcd.lastKey !== lcdKey) {
+            rig.phoneLcd.lastKey = lcdKey;
+            drawOpenStage15TLcd(rig.phoneLcd.ctx, rig.phoneLcd.canvas.width, rig.phoneLcd.canvas.height, {
+              timeStr,
+              dateStr,
+              extNumber,
+              extName,
+              powered,
+              registered: reg.registered,
+              ringing: isRinging,
+              offHook: ph.offHook,
+              dialBuffer: ph.dialBuffer,
+            });
+            rig.phoneLcd.texture.needsUpdate = true;
+          }
+        }
+
         if (rig.screenMat) {
-          rig.screenMat.emissiveIntensity = powered ? 0.65 : 0.0;
-          rig.screenMat.color.setHex(powered ? 0xffffff : 0x0f172a);
+          if (rig.phoneLcd) {
+            rig.screenMat.emissiveIntensity = powered ? (isRinging ? 1.0 : 0.88) : 0.0;
+            rig.screenMat.color.setHex(powered ? 0xffffff : 0x475045);
+          } else {
+            rig.screenMat.emissiveIntensity = powered ? 0.95 : 0.0;
+            rig.screenMat.color.setHex(powered ? 0xffffff : 0x0b0e13);
+          }
+        }
+        if (rig.keyboardMat) {
+          rig.keyboardMat.emissiveIntensity = powered ? 0.85 : 0.0;
         }
         rig.selectRing.visible = state.selectedDeviceId === rig.deviceId;
 
         if (rig.ringHalo) {
-          const ph = state.phones.find((p) => p.deviceId === rig.deviceId);
-          const isRinging = !!(ph && ringingExts.has(ph.subscriberNumber) && powered);
           rig.ringHalo.visible = isRinging;
           if (isRinging) {
             const s = 1.0 + 0.16 * Math.sin(now * 0.015);
@@ -521,6 +743,7 @@ export const LabCanvas3D: React.FC = () => {
 
     return () => {
       disposed = true;
+      focusDeviceRef.current = null;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
       resizeObserver.disconnect();
@@ -528,6 +751,8 @@ export const LabCanvas3D: React.FC = () => {
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      liveHandsetCord.geometry.dispose();
+      (liveHandsetCord.material as THREE.Material).dispose();
       controls.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
@@ -559,6 +784,26 @@ export const LabCanvas3D: React.FC = () => {
         </div>
       )}
 
+      {/* Quick Handset Lift/Lower Action for Selected or Off-Hook OpenStage 15 T Phone */}
+      {hudPhone && (
+        <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-slate-700 bg-slate-900/95 px-3 py-1.5 shadow-lg">
+          <span className="font-mono text-xs font-semibold text-slate-200">
+            Ext {hudPhone.subscriberNumber}
+          </span>
+          <button
+            type="button"
+            onClick={() => togglePhoneOffHook(hudPhone.id)}
+            className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+              hudPhone.offHook
+                ? 'bg-rose-600 text-white hover:bg-rose-500'
+                : 'bg-emerald-600 text-white hover:bg-emerald-500'
+            }`}
+          >
+            {hudPhone.offHook ? 'Tutup Gagang (On-Hook)' : 'Angkat Gagang (Off-Hook)'}
+          </button>
+        </div>
+      )}
+
       {/* Projected 3D Labels (solid rgba surface, no backdrop-filter over WebGL) */}
       {show3dLabels && (
         <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
@@ -568,7 +813,10 @@ export const LabCanvas3D: React.FC = () => {
                 <button
                   key={lbl.id}
                   type="button"
-                  onClick={() => selectDevice(lbl.id, true)}
+                  onClick={() => {
+                    selectDevice(lbl.id, true);
+                    focusDeviceRef.current?.(lbl.id);
+                  }}
                   style={{
                     transform: `translate3d(${Math.round(lbl.x)}px, ${Math.round(lbl.y)}px, 0) translate(-50%, -100%)`,
                   }}
