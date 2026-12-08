@@ -57,7 +57,7 @@ export const AttendantConsole: React.FC = () => {
 
   const [subTab, setSubTab] = useState<AttendantSubTab>('blf');
   const [quickDial, setQuickDial] = useState('');
-  const [consultTarget, setConsultTarget] = useState('1201');
+  const [consultTarget, setConsultTarget] = useState('1111');
   const [editingBlfId, setEditingBlfId] = useState<string | null>(null);
   const [blfDraft, setBlfDraft] = useState({ extension: '', label: '' });
   const [showNewPb, setShowNewPb] = useState(false);
@@ -177,7 +177,7 @@ export const AttendantConsole: React.FC = () => {
               setQuickDial('');
             }
           }}
-          placeholder="[Spasi] Ketik ekstensi (mis. 1201) atau nama..."
+          placeholder="[Spasi] Ketik ekstensi (mis. 1111) atau nama..."
           className="flex-1 rounded-[2px] border border-[#b9c0c7] bg-[#f9fafb] px-2 py-1 font-mono text-xs text-[#111827] focus:border-[#8dc63f] focus:bg-white focus:outline-none"
         />
         <button

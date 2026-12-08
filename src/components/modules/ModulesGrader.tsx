@@ -123,14 +123,14 @@ export const ModulesGrader: React.FC = () => {
               onClick={() => injectMaintenanceFault('license')}
               className="rounded border border-amber-500/40 bg-slate-900 px-2 py-1.5 text-left text-[10.5px] text-amber-200 hover:bg-slate-800 cursor-pointer"
             >
-              1. Cabut IP User License (1201)
+              1. Cabut IP User License (1111)
             </button>
             <button
               type="button"
               onClick={() => injectMaintenanceFault('cos')}
               className="rounded border border-amber-500/40 bg-slate-900 px-2 py-1.5 text-left text-[10.5px] text-amber-200 hover:bg-slate-800 cursor-pointer"
             >
-              2. Kunci COS ke Internal (1201)
+              2. Kunci COS ke Internal (1111)
             </button>
             <button
               type="button"

@@ -17,8 +17,8 @@ const TOUR_STEPS: TourStepDef[] = [
   {
     titleId: '1. Ruang Laboratorium 3D Unify X8',
     titleEn: '1. Unify X8 3D Virtual Lab',
-    bodyId: 'Klik perangkat apa saja di ruang 3D (3 PABX X8, 3 Switch, MDF, 3 PC Workstation, 6 Pesawat Telepon) untuk memilihnya. Putar kamera dengan seret mouse, zoom dengan scroll, atau ganti preset kamera di dock bawah.',
-    bodyEn: 'Click any hardware in the 3D room (3 PABX X8 racks, 3 Switches, MDF, 3 Workstations, 6 Phones) to inspect it. Orbit with mouse drag, zoom with scroll, or switch camera presets in the bottom dock.',
+    bodyId: 'Klik perangkat apa saja di ruang 3D (3 PABX X8, 3 Switch, MDF, 3 PC Workstation, 6 Pesawat Aktif & 6 Pesawat Slot Baru) untuk memilihnya. Putar kamera dengan seret mouse, zoom dengan scroll, atau ganti preset kamera di dock bawah.',
+    bodyEn: 'Click any hardware in the 3D room (3 PABX X8 racks, 3 Switches, MDF, 3 Workstations, 6 active + 6 new slot phones) to inspect it. Orbit with mouse drag, zoom with scroll, or switch camera presets in the bottom dock.',
     camera: 'isometric',
   },
   {
@@ -115,7 +115,7 @@ export const WelcomeTourModal: React.FC = () => {
 
           <div className="mt-4 grid grid-cols-3 gap-2 border-y border-slate-800 py-3 text-center text-xs">
             <div>
-              <div className="font-mono text-base font-bold text-sky-400">16</div>
+              <div className="font-mono text-base font-bold text-sky-400">22</div>
               <div className="text-[11px] text-slate-400">Perangkat 3D SLD</div>
             </div>
             <div>

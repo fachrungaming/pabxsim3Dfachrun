@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { audioEngine } from '../../engine/audioEngine';
 import { isPhoneRegistered, usePbxStore } from '../../store/usePbxStore';
+import { NewExtensionSopGuide } from '../wbm/NewExtensionSopGuide';
 
 type AdminSubMenu = 'root' | 'network' | 'general-ip' | 'ipv4' | 'system' | 'identity' | 'gateway';
 
@@ -42,6 +43,7 @@ export const PhoneEmulator: React.FC = () => {
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
   const [adminMenu, setAdminMenu] = useState<AdminSubMenu>('root');
+  const [showSopGuide, setShowSopGuide] = useState(false);
 
   const phone = phones.find((p) => p.id === selectedPhoneId) || phones[0];
   const reg = isPhoneRegistered(phone, { power, cables, extensions });
@@ -114,12 +116,15 @@ export const PhoneEmulator: React.FC = () => {
   return (
     <div className="flex h-full flex-col bg-slate-950 p-3 text-slate-100">
       {/* Endpoint Selector Bar */}
-      <div className="mb-2.5 flex flex-wrap gap-1">
+      <div className="mb-2.5 flex flex-wrap items-center gap-1">
         {phones.map((p) => {
           const st = isPhoneRegistered(p, { power, cables, extensions });
-          const isRinging = activeCalls.some(
-            (c) => c.status === 'ringing' && c.targetExtensions.includes(p.subscriberNumber)
-          );
+          const subNum = p.subscriberNumber.trim();
+          const isRinging =
+            !!subNum &&
+            activeCalls.some((c) => c.status === 'ringing' && c.targetExtensions.includes(subNum));
+          const isNewSlot = p.id.startsWith('phone-new-');
+          const slotTag = isNewSlot ? `B${p.id.replace('phone-new-', '')}` : '';
           return (
             <button
               key={p.id}
@@ -129,7 +134,7 @@ export const PhoneEmulator: React.FC = () => {
                 setShowPinPrompt(false);
                 setAdminMenu('root');
               }}
-              className={`rounded border px-2 py-1 text-[11px] font-medium transition-colors ${
+              className={`rounded border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                 p.id === phone.id
                   ? 'border-sky-500 bg-sky-950/70 text-white'
                   : isRinging
@@ -137,22 +142,45 @@ export const PhoneEmulator: React.FC = () => {
                   : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
               }`}
             >
-              <span className="font-mono">{p.subscriberNumber}</span>
+              <span className="font-mono">{subNum || slotTag}</span>
               <span className="ml-1 text-[10px] opacity-75">
-                {isRinging ? 'RING' : st.registered ? 'OK' : 'OFF'}
+                {isRinging ? 'RING' : st.registered ? 'OK' : !subNum ? 'KOSONG' : 'OFF'}
               </span>
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setShowSopGuide((v) => !v)}
+          className={`ml-auto rounded border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+            showSopGuide
+              ? 'border-emerald-500 bg-emerald-950/70 text-emerald-200'
+              : 'border-sky-700/70 bg-sky-950/50 text-sky-200 hover:border-sky-500'
+          }`}
+        >
+          {showSopGuide ? 'Tutup Panduan SOP' : 'Panduan & Simulasi Baru (SOP)'}
+        </button>
       </div>
 
       {/* Desk Phone Hardware Bezel */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-xl border border-slate-800 bg-slate-900 p-3">
+        {showSopGuide && (
+          <div className="mb-3">
+            <NewExtensionSopGuide
+              mode="phone"
+              onOpenPhoneAdmin={(targetId) => {
+                selectPhone(targetId);
+                triggerDirectCombo();
+              }}
+            />
+          </div>
+        )}
+
         <div className="mb-2 flex items-center justify-between">
           <div>
             <div className="text-xs font-semibold text-white">{phone.name}</div>
             <div className="font-mono text-[11px] text-slate-400">
-              {phone.zone} · IP {phone.ipAddress}
+              {phone.zone} · IP {phone.ipAddress || 'Belum Diatur'}
             </div>
           </div>
           <div className={`font-mono text-[11px] font-semibold ${reg.registered ? 'text-emerald-400' : 'text-rose-400'}`}>
@@ -409,7 +437,7 @@ export const PhoneEmulator: React.FC = () => {
             /* Normal Phone LCD Screen */
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11px] text-sky-300">
-                <span>EXT {phone.subscriberNumber}</span>
+                <span>EXT {phone.subscriberNumber || '----'}</span>
                 <div className="flex items-center gap-1.5">
                   {phone.hardwareType !== 'ANALOG' && extObj && (
                     <span
@@ -422,7 +450,7 @@ export const PhoneEmulator: React.FC = () => {
                       {extObj.ipUserLicensed ? 'LIC OK' : 'NO LIC'}
                     </span>
                   )}
-                  <span>{extObj?.cos || 'N/A'}</span>
+                  <span>{extObj?.cos || 'KOSONG'}</span>
                 </div>
               </div>
               <div className="text-sm font-semibold text-white">
@@ -572,12 +600,26 @@ export const PhoneEmulator: React.FC = () => {
             <span>Status Sistem: {lastCallNotice}</span>
           </div>
           <div className="mt-1 flex flex-wrap gap-1.5">
-            {['1201', '1407', '8100', '1301', '1000', '1100', '90411554231', '9001800555'].map((n) => (
+            {Array.from(
+              new Set([
+                '1111',
+                '2222',
+                '3333',
+                '4444',
+                '5555',
+                '6666',
+                '1000',
+                '1100',
+                ...extensions.map((e) => e.callno),
+                '90411554231',
+                '9001800555',
+              ])
+            ).map((n) => (
               <button
                 key={n}
                 type="button"
                 onClick={() => dialFromPhone(phone.id, n)}
-                className="rounded border border-slate-800 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-sky-300 hover:border-sky-500"
+                className="rounded border border-slate-800 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-sky-300 hover:border-sky-500 cursor-pointer"
               >
                 Dial {n}
               </button>

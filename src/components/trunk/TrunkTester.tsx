@@ -31,7 +31,7 @@ export const TrunkTester: React.FC = () => {
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [dialedDid, setDialedDid] = useState('04113605100');
   const [analogPortNumber, setAnalogPortNumber] = useState(ANALOG_TRUNK_PORTS[0].number);
-  const [selectedMobile, setSelectedMobile] = useState(mobileRules[0]?.mobileNumber || '+628114101201');
+  const [selectedMobile, setSelectedMobile] = useState(mobileRules[0]?.mobileNumber || '+628114400123');
   const [mobileDialTarget, setMobileDialTarget] = useState('1100');
 
   const sipUp = isSipTrunkLinkOperational({ power, cables, sipTrunk });
@@ -143,7 +143,7 @@ export const TrunkTester: React.FC = () => {
               </div>
               {mobileActiveCalls.length === 0 ? (
                 <div className="text-[11px] text-slate-500">
-                  Standby — Aktifkan Mobile Integration di WBM lalu panggil ekstensi terkait (mis. Ext 1201) atau DID 04113605101 untuk melihat dering paralel di sini.
+                  Standby — Aktifkan Mobile Integration di WBM lalu panggil ekstensi terkait (mis. Ext 1111 Elban) atau DID 04113605111 untuk melihat dering paralel di sini.
                 </div>
               ) : (
                 mobileActiveCalls.map((c) => (

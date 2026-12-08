@@ -35,6 +35,7 @@ import {
   type AdvancedUserTelephonySub,
 } from './WbmAdvancedUserTelephony';
 import { WbmSystemPanels } from './WbmSystemPanels';
+import { NewExtensionSopGuide } from './NewExtensionSopGuide';
 
 type TopSection =
   | 'home'
@@ -118,6 +119,7 @@ export const WbmSimulator: React.FC = () => {
     restartSipTrunk,
     runIcmpPing,
     setShowInfoModal,
+    openSopSimulation,
   } = usePbxStore();
 
   // Login Form
@@ -136,6 +138,7 @@ export const WbmSimulator: React.FC = () => {
   const [expertSub, setExpertSub] = useState<ExpertSub>('voice-gateway');
   const [serviceSub, setServiceSub] = useState<ServiceSub>('status');
   const [diagTab, setDiagTab] = useState<'station' | 'itsp' | 'hw'>('station');
+  const [showNewExtSop, setShowNewExtSop] = useState(true);
   const [actionToast, setActionToast] = useState<string | null>(null);
 
   // Administrators CRUD Form
@@ -173,20 +176,20 @@ export const WbmSimulator: React.FC = () => {
   const [cgNum, setCgNum] = useState('1000');
   const [cgName, setCgName] = useState('Airport Information Desk');
   const [cgType, setCgType] = useState<CallGroupType>('Group');
-  const [cgMembers, setCgMembers] = useState<string[]>(['1201', '1407', '8100', '1301']);
+  const [cgMembers, setCgMembers] = useState<string[]>(['1111', '2222', '3333', '4444']);
   const [cgMailbox, setCgMailbox] = useState(false);
   const [cgRecording, setCgRecording] = useState(false);
 
   // Pickup Group Form
   const [pgName, setPgName] = useState('Terminal Ops Pickup');
-  const [pgMembers, setPgMembers] = useState<string[]>(['1201', '1407']);
+  const [pgMembers, setPgMembers] = useState<string[]>(['1111', '2222']);
 
   // Blacklist Form
   const [blInput, setBlInput] = useState('+62819+');
 
   // MSN Form
   const [msnDid, setMsnDid] = useState('04113605105');
-  const [msnTarget, setMsnTarget] = useState('1407');
+  const [msnTarget, setMsnTarget] = useState('2222');
   const [msnDefault, setMsnDefault] = useState(false);
   const [msnDesc, setMsnDesc] = useState('Gate Selatan DID');
 
@@ -251,16 +254,24 @@ export const WbmSimulator: React.FC = () => {
     setShowExtForm(true);
   };
 
-  const openNewExt = () => {
+  const openNewExt = (prefill?: {
+    callno: string;
+    firstName: string;
+    lastName: string;
+    displayName: string;
+    did: string;
+    type: ExtensionType;
+    cos: ClassOfService;
+  }) => {
     setEditingExtId(null);
-    setExtCallno('');
-    setExtFirst('');
-    setExtLast('');
-    setExtDisplay('');
-    setExtDid('04113605120');
+    setExtCallno(prefill?.callno || '');
+    setExtFirst(prefill?.firstName || '');
+    setExtLast(prefill?.lastName || '');
+    setExtDisplay(prefill?.displayName || '');
+    setExtDid(prefill?.did || '04113605171');
     setExtFaxCallno('');
-    setExtType('System Client');
-    setExtCos('Local');
+    setExtType(prefill?.type || 'System Client');
+    setExtCos(prefill?.cos || 'Local');
     setExtNode('PABX-DC');
     setShowExtForm(true);
   };
@@ -1319,17 +1330,35 @@ export const WbmSimulator: React.FC = () => {
                           : 'Klik ikon Edit untuk mengubah COS, DID, atau Type.'}
                       </span>
                       {isEnhanced && (
-                        <button
-                          onClick={openNewExt}
-                          className="px-2.5 py-1 bg-[#8dc63f] hover:bg-[#7eb534] text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3" /> Add Subscriber
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          {setupSub === 'ip-phones' && (
+                            <button
+                              type="button"
+                              onClick={() => setShowNewExtSop((v) => !v)}
+                              className="px-2.5 py-1 bg-[#e5e7eb] hover:bg-[#d1d5db] border border-[#9ca3af] text-[#111827] text-[11px] font-semibold cursor-pointer"
+                            >
+                              {showNewExtSop ? 'Tutup Panduan SOP' : 'Panduan Ekstensi Baru (SOP)'}
+                            </button>
+                          )}
+                          <button
+                            onClick={() => openNewExt()}
+                            className="px-2.5 py-1 bg-[#8dc63f] hover:bg-[#7eb534] text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" /> Add Subscriber
+                          </button>
+                        </div>
                       )}
                     </>
                   }
                 >
                   <div className="space-y-2.5">
+                    {setupSub === 'ip-phones' && showNewExtSop && (
+                      <NewExtensionSopGuide
+                        mode="wbm"
+                        onFeedback={showToast}
+                        onOpenWbmAddForm={(prefill) => openNewExt(prefill)}
+                      />
+                    )}
                     <div className="overflow-x-auto border border-[#d1d5db]">
                       <table className="w-full text-[11px] text-left tabular-nums">
                         <thead className="bg-[#e5e7eb] text-[#1f2937]">
@@ -1421,7 +1450,7 @@ export const WbmSimulator: React.FC = () => {
                               value={extCallno}
                               disabled={wbmSessionUser.role === 'Basic'}
                               onChange={(e) => setExtCallno(e.target.value)}
-                              placeholder="1408"
+                              placeholder="7101"
                               className="w-full px-2 py-1 bg-white border border-[#cbd5e1] font-mono disabled:bg-[#e5e7eb]"
                             />
                           </div>
@@ -1430,7 +1459,7 @@ export const WbmSimulator: React.FC = () => {
                             <input
                               value={extDisplay}
                               onChange={(e) => setExtDisplay(e.target.value)}
-                              placeholder="Counter Gate 4"
+                              placeholder="Ekstensi Baru 1"
                               className="w-full px-2 py-1 bg-white border border-[#cbd5e1]"
                             />
                           </div>
@@ -1690,24 +1719,33 @@ export const WbmSimulator: React.FC = () => {
                       <span className="text-[10px] text-[#4b5563]">
                         Group = Parallel Ring · Linear = Top-Down · Cyclical = Rotating
                       </span>
-                      <button
-                        onClick={() => {
-                          const res = upsertCallGroup({
-                            id: cgEditId || undefined,
-                            number: cgNum,
-                            name: cgName,
-                            type: cgType,
-                            members: cgMembers,
-                            ucMailbox: cgMailbox,
-                            recording: cgRecording,
-                          });
-                          showToast(res.msg);
-                          setCgEditId(null);
-                        }}
-                        className="px-3 py-1 bg-[#8dc63f] hover:bg-[#7eb534] text-white text-[11px] font-semibold cursor-pointer"
-                      >
-                        Save Data
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openSopSimulation(undefined, 'call-group-pickup')}
+                          className="px-2.5 py-1 bg-[#2b2e33] hover:bg-black text-white text-[10.5px] font-semibold cursor-pointer whitespace-nowrap"
+                        >
+                          Mode Simulasi
+                        </button>
+                        <button
+                          onClick={() => {
+                            const res = upsertCallGroup({
+                              id: cgEditId || undefined,
+                              number: cgNum,
+                              name: cgName,
+                              type: cgType,
+                              members: cgMembers,
+                              ucMailbox: cgMailbox,
+                              recording: cgRecording,
+                            });
+                            showToast(res.msg);
+                            setCgEditId(null);
+                          }}
+                          className="px-3 py-1 bg-[#8dc63f] hover:bg-[#7eb534] text-white text-[11px] font-semibold cursor-pointer"
+                        >
+                          Save Data
+                        </button>
+                      </div>
                     </>
                   }
                 >
@@ -1878,15 +1916,24 @@ export const WbmSimulator: React.FC = () => {
                       <span className="text-[10px] text-[#4b5563]">
                         Setelah membuat Pickup Group, program tombol Pickup di Key Programming.
                       </span>
-                      <button
-                        onClick={() => {
-                          upsertPickupGroup({ name: pgName, members: pgMembers });
-                          showToast(`Pickup Group "${pgName}" disimpan.`);
-                        }}
-                        className="px-3 py-1 bg-[#8dc63f] hover:bg-[#7eb534] text-white text-[11px] font-semibold cursor-pointer"
-                      >
-                        Save Data
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openSopSimulation(undefined, 'call-group-pickup')}
+                          className="px-2.5 py-1 bg-[#2b2e33] hover:bg-black text-white text-[10.5px] font-semibold cursor-pointer whitespace-nowrap"
+                        >
+                          Mode Simulasi
+                        </button>
+                        <button
+                          onClick={() => {
+                            upsertPickupGroup({ name: pgName, members: pgMembers });
+                            showToast(`Pickup Group "${pgName}" disimpan.`);
+                          }}
+                          className="px-3 py-1 bg-[#8dc63f] hover:bg-[#7eb534] text-white text-[11px] font-semibold cursor-pointer"
+                        >
+                          Save Data
+                        </button>
+                      </div>
                     </>
                   }
                 >
@@ -2033,15 +2080,24 @@ export const WbmSimulator: React.FC = () => {
                       <span className="text-[10px] text-[#4b5563]">
                         Validasi SOP: Tepat 1 MSN Entry wajib ditandai Default Entry.
                       </span>
-                      <button
-                        onClick={() => {
-                          restartSipTrunk(true);
-                          showToast('Apply & Restart SIP Trunk dijalankan...');
-                        }}
-                        className="px-3 py-1 bg-[#8dc63f] hover:bg-[#7eb534] text-white text-[11px] font-semibold cursor-pointer"
-                      >
-                        Apply
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openSopSimulation(undefined, 'other-features')}
+                          className="px-2.5 py-1 bg-[#2b2e33] hover:bg-black text-white text-[10.5px] font-semibold cursor-pointer whitespace-nowrap"
+                        >
+                          Mode Simulasi
+                        </button>
+                        <button
+                          onClick={() => {
+                            restartSipTrunk(true);
+                            showToast('Apply & Restart SIP Trunk dijalankan...');
+                          }}
+                          className="px-3 py-1 bg-[#8dc63f] hover:bg-[#7eb534] text-white text-[11px] font-semibold cursor-pointer"
+                        >
+                          Apply
+                        </button>
+                      </div>
                     </>
                   }
                 >
@@ -2235,7 +2291,7 @@ export const WbmSimulator: React.FC = () => {
                         { ip: '172.24.8.1', lbl: 'SIP Trunk TELKOM (172.24.8.1)' },
                         { ip: '172.16.20.11', lbl: 'PABX-EX (172.16.20.11)' },
                         { ip: '172.16.20.12', lbl: 'PABX-CAB (172.16.20.12)' },
-                        { ip: '172.16.40.11', lbl: 'IP Phone TE (172.16.40.11)' },
+                        { ip: '172.16.40.11', lbl: 'IP Phone Elban (172.16.40.11)' },
                       ].map((t) => (
                         <button
                           key={t.ip}
@@ -2389,9 +2445,13 @@ export const WbmSimulator: React.FC = () => {
                                 const st = isPhoneRegistered(ph, { power, cables, extensions });
                                 return (
                                   <tr key={ph.id} className="bg-white">
-                                    <td className="px-2 py-1 font-mono font-bold">{ph.subscriberNumber}</td>
+                                    <td className="px-2 py-1 font-mono font-bold">
+                                      {ph.subscriberNumber || <span className="text-[#9ca3af] font-normal">Kosong</span>}
+                                    </td>
                                     <td className="px-2 py-1">{ph.name}</td>
-                                    <td className="px-2 py-1 font-mono">{ph.ipAddress}</td>
+                                    <td className="px-2 py-1 font-mono">
+                                      {ph.ipAddress || <span className="text-[#9ca3af]">Belum Diatur</span>}
+                                    </td>
                                     <td className="px-2 py-1">
                                       <span
                                         className={`px-1.5 py-0.5 rounded-[2px] font-semibold ${

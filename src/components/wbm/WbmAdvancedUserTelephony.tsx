@@ -85,29 +85,29 @@ export const WbmAdvancedUserTelephony: React.FC<Props> = ({ sub, showToast }) =>
   const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({});
 
   // Call Forwarding Form
-  const [cfwExt, setCfwExt] = useState('1201');
-  const [cfwBusy, setCfwBusy] = useState('1407');
+  const [cfwExt, setCfwExt] = useState('1111');
+  const [cfwBusy, setCfwBusy] = useState('2222');
   const [cfwTimeout, setCfwTimeout] = useState('Voicemail');
   const [cfwSec, setCfwSec] = useState(10);
 
   // Team Form
   const [teamName, setTeamName] = useState('Ramp Control Team');
-  const [teamMain, setTeamMain] = useState('1407');
-  const [teamMembers, setTeamMembers] = useState<string[]>(['1407', '8100']);
+  const [teamMain, setTeamMain] = useState('2222');
+  const [teamMembers, setTeamMembers] = useState<string[]>(['2222', '3333']);
   const [teamMask, setTeamMask] = useState(true);
 
   // Mobile Form
-  const [mobExt, setMobExt] = useState('1407');
+  const [mobExt, setMobExt] = useState('2222');
   const [mobNum, setMobNum] = useState('+628114102200');
   const [mobLabel, setMobLabel] = useState('HP Duty Manager Terminal');
 
   // Exec/Sec Form
-  const [esExec, setEsExec] = useState('1301');
+  const [esExec, setEsExec] = useState('4444');
   const [esSecs, setEsSecs] = useState<string[]>(['1100']);
 
   // Station Profile Import
   const [profileImportText, setProfileImportText] = useState(
-    '1201,Executive_Profile,International\n1407,Terminal_Ops,National\n8100,Tower_ATC,Local'
+    '1111,Elban_Profile,International\n2222,Informasi_Ops,National\n3333,Costumer_Service,Local'
   );
 
   // === 1. CLASS OF SERVICE (COS) ===
@@ -380,7 +380,7 @@ export const WbmAdvancedUserTelephony: React.FC<Props> = ({ sub, showToast }) =>
                 <input
                   value={cfwBusy}
                   onChange={(e) => setCfwBusy(e.target.value)}
-                  placeholder="1407 atau Voicemail"
+                  placeholder="2222 atau Voicemail"
                   className="w-full px-2 py-1 bg-white border border-[#cbd5e1] font-mono"
                 />
               </div>

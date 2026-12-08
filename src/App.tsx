@@ -22,6 +22,7 @@ import { ModulesGrader } from './components/modules/ModulesGrader';
 import { WelcomeTourModal } from './components/modals/WelcomeTourModal';
 import { LabReportModal } from './components/modals/LabReportModal';
 import { InfoModal } from './components/modals/InfoModal';
+import { SopProvisioningTakeover } from './components/modals/SopProvisioningTakeover';
 import { OfflineIndicator } from './components/pwa/PWAInstallButton';
 
 export default function App() {
@@ -111,10 +112,11 @@ export default function App() {
         )}
       </main>
 
-      {/* Modals & PWA Offline Indicator */}
+      {/* Modals, Takeover SOP Simulation & PWA Offline Indicator */}
       <WelcomeTourModal />
       <LabReportModal />
       <InfoModal />
+      <SopProvisioningTakeover />
       <OfflineIndicator />
     </div>
   );

@@ -16,6 +16,42 @@ export interface LaptopScreenSurface {
   lastKey: string;
 }
 
+export type InteractiveControlAction =
+  | 'phone-digit'
+  | 'phone-ok'
+  | 'phone-up'
+  | 'phone-down'
+  | 'phone-speaker'
+  | 'phone-vol-down'
+  | 'phone-vol-up'
+  | 'phone-messages'
+  | 'phone-menu'
+  | 'phone-prog-key'
+  | 'phone-handset'
+  | 'power-toggle'
+  | 'pabx-sync'
+  | 'laptop-key'
+  | 'laptop-enter';
+
+export interface InteractiveControl {
+  id: string;
+  deviceId: string;
+  label: string;
+  mesh: THREE.Object3D;
+  hitMesh: THREE.Mesh;
+  actionType: InteractiveControlAction;
+  payload?: string;
+  pressAxis: 'y' | 'z' | 'rotX';
+  pressTravel: number;
+  restValue: number;
+  currentOffset: number;
+  isDown: boolean;
+  pulseUntil: number;
+  highlightMat?: THREE.MeshStandardMaterial;
+  baseEmissiveHex: number;
+  baseEmissiveIntensity: number;
+}
+
 export interface DeviceMeshRig {
   deviceId: string;
   group: THREE.Group;
@@ -27,6 +63,7 @@ export interface DeviceMeshRig {
   laptopScreen?: LaptopScreenSurface;
   phoneLcd?: PhoneLcdSurface;
   handsetMesh?: THREE.Mesh;
+  hookSwitchMesh?: THREE.Mesh;
   restingCoilMesh?: THREE.Mesh;
   handsetBaseJackLocal?: THREE.Vector3;
   keyboardMat?: THREE.MeshStandardMaterial;
@@ -34,6 +71,7 @@ export interface DeviceMeshRig {
   selectRing: THREE.Mesh;
   portAnchors: Map<string, THREE.Vector3>;
   labelOffset: THREE.Vector3;
+  interactiveControls: InteractiveControl[];
 }
 
 // === Procedural Canvas Textures (Zero external images, SRGBColorSpace) ===
@@ -1529,15 +1567,19 @@ export function drawOpenStage15TLcd(
   const leftText = info.extNumber;
   ctx.fillText(leftText, 30, 162);
 
-  // Dynamic second-column text (shows live status if ringing/dialing, otherwise Extension Name in uppercase)
+  // Dynamic second-column text (shows live status if ringing/dialing/empty, otherwise Extension Name in uppercase)
   const rightRaw = info.ringing
     ? 'RINGING...'
     : info.offHook && info.dialBuffer
     ? `DIAL ${info.dialBuffer}`
     : info.offHook
-    ? `${info.extName.toUpperCase()} (OFF-HOOK)`
+    ? info.extNumber === '----'
+      ? 'BELUM DIINSTAL (OFF-HOOK)'
+      : `${info.extName.toUpperCase()} (OFF-HOOK)`
     : info.registered === false
-    ? `${info.extName.toUpperCase()} [NO LINK]`
+    ? info.extNumber === '----'
+      ? 'KOSONG / BELUM DIINSTAL'
+      : `${info.extName.toUpperCase()} [NO LINK]`
     : info.extName.toUpperCase();
 
   const nameStartX = 232;
@@ -1834,8 +1876,9 @@ function getOpenStageKeyTopMaterial(
 
   const mat = new THREE.MeshStandardMaterial({
     map: tex,
-    roughness: 0.28,
-    metalness: 0.42,
+    roughness: 0.56,
+    metalness: 0.22,
+    envMapIntensity: 0.42,
   });
   openStageKeyMatCache.set(cacheKey, mat);
   return mat;
@@ -1861,7 +1904,7 @@ function getOpenStagePaperStripTexture(maxAniso: number): THREE.CanvasTexture {
     'Line 1',
     'Line 2',
     'Operator 1100',
-    'Tower PPK',
+    'Tower PK 4444',
     'Transfer',
     'Call Pickup',
     'Call Forward',
@@ -1917,7 +1960,10 @@ function createFaceplateTexture(title: string, subtitle: string, accent: string,
 
 // === Room Architecture & Static Lab Furniture ===
 
-export function buildLabRoomEnvironment(scene: THREE.Scene, maxAniso: number): void {
+export function buildLabRoomEnvironment(
+  scene: THREE.Scene,
+  maxAniso: number
+): { roomGroup: THREE.Group; floorMesh: THREE.Mesh } {
   const roomGroup = new THREE.Group();
   roomGroup.name = 'lab-room';
 
@@ -1925,23 +1971,35 @@ export function buildLabRoomEnvironment(scene: THREE.Scene, maxAniso: number): v
   const floorTex = createFloorTexture(maxAniso);
   const floorMat = new THREE.MeshStandardMaterial({
     map: floorTex,
-    roughness: 0.55,
-    metalness: 0.15,
+    roughness: 0.82,
+    metalness: 0.04,
+    envMapIntensity: 0.28,
   });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 22), floorMat);
+  floor.name = 'lab-floor';
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   roomGroup.add(floor);
 
   // Architectural back wall & subtle side wall panels
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x161f30, roughness: 0.85, metalness: 0.05 });
+  const wallMat = new THREE.MeshStandardMaterial({
+    color: 0x161f30,
+    roughness: 0.92,
+    metalness: 0.04,
+    envMapIntensity: 0.25,
+  });
   const backWall = new THREE.Mesh(new THREE.BoxGeometry(24, 5.4, 0.2), wallMat);
   backWall.position.set(0, 2.7, -4.65);
   backWall.receiveShadow = true;
   roomGroup.add(backWall);
 
   // Wall header rail strip
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.6 });
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: 0x334155,
+    roughness: 0.55,
+    metalness: 0.45,
+    envMapIntensity: 0.4,
+  });
   const trim = new THREE.Mesh(new THREE.BoxGeometry(24, 0.08, 0.25), trimMat);
   trim.position.set(0, 4.2, -4.6);
   roomGroup.add(trim);
@@ -1950,8 +2008,18 @@ export function buildLabRoomEnvironment(scene: THREE.Scene, maxAniso: number): v
   const buildServerRack = (cx: number, cz: number, label: string) => {
     const rack = new THREE.Group();
     rack.position.set(cx, 0, cz);
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.72 });
-    const railMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.3, metalness: 0.85 });
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      roughness: 0.55,
+      metalness: 0.55,
+      envMapIntensity: 0.4,
+    });
+    const railMat = new THREE.MeshStandardMaterial({
+      color: 0x475569,
+      roughness: 0.45,
+      metalness: 0.65,
+      envMapIntensity: 0.45,
+    });
 
     // Base plinth
     const base = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.14, 1.45), frameMat);
@@ -2020,9 +2088,24 @@ export function buildLabRoomEnvironment(scene: THREE.Scene, maxAniso: number): v
   const buildBench = (cx: number, cz: number, width: number, depth: number) => {
     const bench = new THREE.Group();
     bench.position.set(cx, 0, cz);
-    const topMat = new THREE.MeshStandardMaterial({ color: 0x263244, roughness: 0.42, metalness: 0.12 });
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.75 });
-    const edgeMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.35, metalness: 0.5 });
+    const topMat = new THREE.MeshStandardMaterial({
+      color: 0x263244,
+      roughness: 0.74,
+      metalness: 0.05,
+      envMapIntensity: 0.28,
+    });
+    const legMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      roughness: 0.62,
+      metalness: 0.5,
+      envMapIntensity: 0.35,
+    });
+    const edgeMat = new THREE.MeshStandardMaterial({
+      color: 0x475569,
+      roughness: 0.55,
+      metalness: 0.35,
+      envMapIntensity: 0.35,
+    });
 
     const tabletop = new THREE.Mesh(new THREE.BoxGeometry(width, 0.08, depth), topMat);
     tabletop.position.y = 0.88;
@@ -2058,8 +2141,10 @@ export function buildLabRoomEnvironment(scene: THREE.Scene, maxAniso: number): v
 
   // Mid Workbench (3 PC Workstations)
   buildBench(-0.8, 0.7, 11.4, 1.75);
-  // Front Endpoint Workbench (6 Telephones)
+  // Front Endpoint Workbench Row 1 (6 Existing Telephones)
   buildBench(0.5, 3.7, 14.4, 1.45);
+  // Front Endpoint Workbench Row 2 (6 New Unconfigured Telephones in Front)
+  buildBench(0.5, 6.2, 14.4, 1.45);
 
   // Cable tray overhead bridge between racks and MDF
   const trayMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.7 });
@@ -2068,6 +2153,7 @@ export function buildLabRoomEnvironment(scene: THREE.Scene, maxAniso: number): v
   roomGroup.add(tray);
 
   scene.add(roomGroup);
+  return { roomGroup, floorMesh: floor };
 }
 
 // === Composite Procedural Hardware Models (3-12 distinct parts per device) ===
@@ -2081,27 +2167,89 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
   const powerLeds: THREE.MeshStandardMaterial[] = [];
   const activityLeds: THREE.MeshStandardMaterial[] = [];
   const portAnchors = new Map<string, THREE.Vector3>();
+  const interactiveControls: InteractiveControl[] = [];
   let screenMat: THREE.MeshStandardMaterial | undefined;
   let screenOnTexture: THREE.CanvasTexture | undefined;
   let keyboardMat: THREE.MeshStandardMaterial | undefined;
   let ringHalo: THREE.Mesh | undefined;
+  let hookSwitchMesh: THREE.Mesh | undefined;
   let labelOffset = new THREE.Vector3(0, 0.65, 0);
+
+  const registerControl = (
+    id: string,
+    label: string,
+    mesh: THREE.Object3D,
+    hitMesh: THREE.Mesh,
+    actionType: InteractiveControlAction,
+    pressAxis: 'y' | 'z' | 'rotX',
+    pressTravel: number,
+    payload?: string,
+    highlightMat?: THREE.MeshStandardMaterial
+  ) => {
+    const restValue =
+      pressAxis === 'y'
+        ? mesh.position.y
+        : pressAxis === 'z'
+        ? mesh.position.z
+        : mesh.rotation.x;
+    const ctrl: InteractiveControl = {
+      id: `${device.id}:${id}`,
+      deviceId: device.id,
+      label,
+      mesh,
+      hitMesh,
+      actionType,
+      payload,
+      pressAxis,
+      pressTravel,
+      restValue,
+      currentOffset: 0,
+      isDown: false,
+      pulseUntil: 0,
+      highlightMat,
+      baseEmissiveHex: highlightMat ? highlightMat.emissive.getHex() : 0x000000,
+      baseEmissiveIntensity: highlightMat ? highlightMat.emissiveIntensity : 0,
+    };
+    hitMesh.userData.controlRef = ctrl;
+    hitMesh.userData.deviceId = device.id;
+    interactiveControls.push(ctrl);
+  };
   let hitSize: [number, number, number] = [1.4, 0.6, 1.0];
   let selectRadius = 0.85;
 
-  const darkChassis = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.65 });
-  const brushedMetal = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.24, metalness: 0.88 });
-  const mattePlastic = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.72, metalness: 0.1 });
-  const silverAccent = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.28, metalness: 0.82 });
+  const darkChassis = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.58,
+    metalness: 0.45,
+    envMapIntensity: 0.4,
+  });
+  const brushedMetal = new THREE.MeshStandardMaterial({
+    color: 0x475569,
+    roughness: 0.42,
+    metalness: 0.68,
+    envMapIntensity: 0.45,
+  });
+  const mattePlastic = new THREE.MeshStandardMaterial({
+    color: 0x111827,
+    roughness: 0.78,
+    metalness: 0.08,
+    envMapIntensity: 0.25,
+  });
+  const silverAccent = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    roughness: 0.45,
+    metalness: 0.55,
+    envMapIntensity: 0.42,
+  });
 
   const addLed = (x: number, y: number, z: number, colorHex: number, isActivity = false) => {
     const mat = new THREE.MeshStandardMaterial({
       color: colorHex,
       emissive: colorHex,
-      emissiveIntensity: 1.4,
-      roughness: 0.2,
+      emissiveIntensity: 0.85,
+      roughness: 0.35,
     });
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), mat);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), mat);
     led.position.set(x, y, z);
     group.add(led);
     if (isActivity) activityLeds.push(mat);
@@ -2110,7 +2258,7 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
 
   if (device.category === 'core-pabx') {
     // Unify OpenScape Business X8 4U Chassis (8 parts)
-    hitSize = [2.25, 0.68, 1.28];
+    hitSize = [2.25, 0.68, 1.34];
     labelOffset = new THREE.Vector3(0, 0.46, 0.65);
     selectRadius = 1.25;
 
@@ -2140,10 +2288,67 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     modTray.position.set(0, -0.18, 0.58);
     group.add(modTray);
 
-    // Power rocker switch
-    const pwrSwitch = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.06), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 }));
-    pwrSwitch.position.set(0.92, -0.18, 0.6);
-    group.add(pwrSwitch);
+    // Hinged Red Power Rocker Switch (Physically toggles ON/OFF with tilt!)
+    const rockerBezel = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.16, 0.04), mattePlastic);
+    rockerBezel.position.set(0.92, -0.18, 0.595);
+    group.add(rockerBezel);
+
+    const rockerPivot = new THREE.Group();
+    rockerPivot.position.set(0.92, -0.18, 0.615);
+    group.add(rockerPivot);
+
+    const pwrSwitchMat = new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      emissive: 0x7f1d1d,
+      emissiveIntensity: 0.35,
+      roughness: 0.35,
+      metalness: 0.15,
+    });
+    const pwrSwitch = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.125, 0.055), pwrSwitchMat);
+    pwrSwitch.position.set(0, 0, 0.015);
+    rockerPivot.add(pwrSwitch);
+    registerControl(
+      'power-rocker',
+      `Sakelar Daya ${device.shortName} (ON/OFF)`,
+      rockerPivot,
+      pwrSwitch,
+      'power-toggle',
+      'rotX',
+      -0.28,
+      device.powerGroup || undefined,
+      pwrSwitchMat
+    );
+
+    // Front Tactile Sync / Restart Push Button beside status LEDs
+    const syncCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.048, 0.025, 16), brushedMetal);
+    syncCollar.rotation.x = Math.PI / 2;
+    syncCollar.position.set(-0.46, 0.18, 0.59);
+    group.add(syncCollar);
+
+    const syncBtnMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.45,
+      roughness: 0.28,
+      metalness: 0.45,
+    });
+    const syncBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.042, 16), syncBtnMat);
+    syncBtn.rotation.x = Math.PI / 2;
+    syncBtn.position.set(-0.46, 0.18, 0.608);
+    group.add(syncBtn);
+    registerControl(
+      'sync-btn',
+      device.id === 'pabx-ex'
+        ? `Tombol Restart SIP Trunk (${device.shortName})`
+        : `Tombol Sync Node (${device.shortName})`,
+      syncBtn,
+      syncBtn,
+      'pabx-sync',
+      'z',
+      -0.022,
+      device.id,
+      syncBtnMat
+    );
 
     // Status LEDs (Power, Sync, SDHC/Health)
     addLed(-0.88, 0.18, 0.6, 0x10b981, false);
@@ -2162,7 +2367,7 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     });
   } else if (device.category === 'network-switch') {
     // Enterprise Managed Switch 1U (7 parts)
-    hitSize = [2.25, 0.42, 1.15];
+    hitSize = [2.25, 0.42, 1.28];
     labelOffset = new THREE.Vector3(0, 0.34, 0.62);
     selectRadius = 1.2;
 
@@ -2179,6 +2384,34 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     const portStrip = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.14, 0.06), mattePlastic);
     portStrip.position.set(0.15, -0.02, 0.56);
     group.add(portStrip);
+
+    // Front Tactile Power Push Button on Switch
+    const swBtnCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.042, 0.024, 14), mattePlastic);
+    swBtnCollar.rotation.x = Math.PI / 2;
+    swBtnCollar.position.set(-0.98, -0.02, 0.56);
+    group.add(swBtnCollar);
+    const swBtnMat = new THREE.MeshStandardMaterial({
+      color: 0x10b981,
+      emissive: 0x065f46,
+      emissiveIntensity: 0.5,
+      roughness: 0.3,
+      metalness: 0.35,
+    });
+    const swBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.036, 14), swBtnMat);
+    swBtn.rotation.x = Math.PI / 2;
+    swBtn.position.set(-0.98, -0.02, 0.576);
+    group.add(swBtn);
+    registerControl(
+      'sw-power',
+      `Tombol Daya ${device.shortName} (ON/OFF)`,
+      swBtn,
+      swBtn,
+      'power-toggle',
+      'z',
+      -0.018,
+      device.powerGroup || 'SW-ALL',
+      swBtnMat
+    );
 
     // Status LEDs
     addLed(-0.88, 0.05, 0.58, 0x10b981, false);
@@ -2198,7 +2431,7 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     });
   } else if (device.category === 'provider-trunk') {
     // Telkom SIP Gateway ONT OR Analog 8-Port Box
-    hitSize = [1.3, 0.55, 0.9];
+    hitSize = [1.3, 0.55, 0.98];
     labelOffset = new THREE.Vector3(0, 0.5, 0);
     selectRadius = 0.8;
 
@@ -2233,6 +2466,30 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
         blk.position.set(-0.44 + i * 0.125, -0.05, 0.15);
         group.add(blk);
       }
+    }
+
+    if (!isAnalog) {
+      const ontBtnMat = new THREE.MeshStandardMaterial({
+        color: 0xf97316,
+        emissive: 0x9a3412,
+        emissiveIntensity: 0.45,
+        roughness: 0.35,
+        metalness: 0.25,
+      });
+      const ontBtn = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.045), ontBtnMat);
+      ontBtn.position.set(0.42, -0.02, 0.405);
+      group.add(ontBtn);
+      registerControl(
+        'ont-power',
+        `Tombol Daya ${device.shortName} (ON/OFF)`,
+        ontBtn,
+        ontBtn,
+        'power-toggle',
+        'z',
+        -0.018,
+        device.powerGroup || 'SIP-TRUNK',
+        ontBtnMat
+      );
     }
 
     addLed(-0.42, 0.04, isAnalog ? 0.16 : 0.41, 0x10b981, false);
@@ -2306,18 +2563,21 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
 
     const tufBodyMat = new THREE.MeshStandardMaterial({
       color: 0x171a20,
-      roughness: 0.36,
-      metalness: 0.48,
+      roughness: 0.54,
+      metalness: 0.30,
+      envMapIntensity: 0.42,
     });
     const tufMatteTrim = new THREE.MeshStandardMaterial({
       color: 0x111318,
-      roughness: 0.65,
-      metalness: 0.18,
+      roughness: 0.72,
+      metalness: 0.14,
+      envMapIntensity: 0.28,
     });
     const tufGlossEmblem = new THREE.MeshStandardMaterial({
       color: 0x262c36,
-      roughness: 0.14,
-      metalness: 0.92,
+      roughness: 0.28,
+      metalness: 0.75,
+      envMapIntensity: 0.5,
     });
 
     // 1. Laptop Lower Chassis Base (grounded flush on desk y = 0)
@@ -2338,9 +2598,10 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
       map: kbTextures.albedo,
       emissive: 0xdbeafe,
       emissiveMap: kbTextures.emissive,
-      emissiveIntensity: 0.85,
-      roughness: 0.42,
-      metalness: 0.25,
+      emissiveIntensity: 0.42,
+      roughness: 0.65,
+      metalness: 0.12,
+      envMapIntensity: 0.28,
       polygonOffset: true,
       polygonOffsetFactor: -1,
     });
@@ -2348,6 +2609,51 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     kbDeck.rotation.x = -Math.PI / 2;
     kbDeck.position.set(0, 0.0705, 0.05);
     group.add(kbDeck);
+
+    // Physical Pressable 3D Hexagonal TUF Power Button (top-right of keyboard deck)
+    const lpPwrMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.45,
+      roughness: 0.3,
+      metalness: 0.65,
+    });
+    const lpPwrBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.014, 6), lpPwrMat);
+    lpPwrBtn.position.set(0.612, 0.077, -0.405);
+    group.add(lpPwrBtn);
+    registerControl(
+      'laptop-power',
+      `Tombol Power Laptop ${device.shortName} (ON/OFF)`,
+      lpPwrBtn,
+      lpPwrBtn,
+      'power-toggle',
+      'y',
+      -0.007,
+      device.powerGroup || 'PC-ALL',
+      lpPwrMat
+    );
+
+    // Physical Pressable 3D Signature Translucent WASD & ENTER Keycaps on TUF Keyboard
+    const tufKeySpecs: { id: string; label: string; x: number; z: number; w: number; d: number; action: InteractiveControlAction; bright: boolean }[] = [
+      { id: 'key-w', label: 'Tombol Keyboard [W]', x: -0.46, z: -0.155, w: 0.06, d: 0.06, action: 'laptop-key', bright: true },
+      { id: 'key-a', label: 'Tombol Keyboard [A]', x: -0.515, z: -0.075, w: 0.06, d: 0.06, action: 'laptop-key', bright: true },
+      { id: 'key-s', label: 'Tombol Keyboard [S]', x: -0.443, z: -0.075, w: 0.06, d: 0.06, action: 'laptop-key', bright: true },
+      { id: 'key-d', label: 'Tombol Keyboard [D]', x: -0.371, z: -0.075, w: 0.06, d: 0.06, action: 'laptop-key', bright: true },
+      { id: 'key-enter', label: `Tombol [ENTER] · Login Cepat ${device.shortName}`, x: 0.295, z: -0.075, w: 0.125, d: 0.06, action: 'laptop-enter', bright: false },
+    ];
+    tufKeySpecs.forEach((ks) => {
+      const kMat = new THREE.MeshStandardMaterial({
+        color: ks.bright ? 0xe2e8f0 : 0x262b35,
+        emissive: ks.bright ? 0x64748b : 0x1e293b,
+        emissiveIntensity: ks.bright ? 0.35 : 0.15,
+        roughness: 0.32,
+        metalness: 0.2,
+      });
+      const kMesh = new THREE.Mesh(new THREE.BoxGeometry(ks.w, 0.012, ks.d), kMat);
+      kMesh.position.set(ks.x, 0.076, ks.z);
+      group.add(kMesh);
+      registerControl(ks.id, ks.label, kMesh, kMesh, ks.action, 'y', -0.0065, ks.id, kMat);
+    });
 
     // 3. Rear Honeycomb Dual Exhaust Vent Bar (visible from back POV)
     const rearVentTex = createTufRearVentTexture(maxAniso);
@@ -2407,22 +2713,25 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     const frontBezelTex = createTufFrontBezelTexture(maxAniso);
     const frontBezelMat = new THREE.MeshStandardMaterial({
       map: frontBezelTex,
-      roughness: 0.48,
-      metalness: 0.22,
+      roughness: 0.62,
+      metalness: 0.15,
+      envMapIntensity: 0.3,
     });
     const frontBezel = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 0.935), frontBezelMat);
     frontBezel.position.set(0, 0.47, 0.019);
     lidGroup.add(frontBezel);
 
-    // Live Procedural Glowing Display Screen (WBM / Attendant / Billing)
-    // Positioned cleanly ahead of frontBezel with negative polygonOffset so it stays brightly lit from every camera distance
+    // Live Procedural Anti-Glare IPS Display Screen (WBM / Attendant / Billing)
+    // Suppressed diffuse albedo (0x1a1f28) + matte roughness (0.82) prevents overhead light glare & double-exposed white clipping
     screenMat = new THREE.MeshStandardMaterial({
+      color: 0x1a1f28,
       map: screenOnTexture,
       emissive: 0xffffff,
       emissiveMap: screenOnTexture,
-      emissiveIntensity: 0.95,
-      roughness: 0.18,
-      metalness: 0.04,
+      emissiveIntensity: 0.68,
+      roughness: 0.82,
+      metalness: 0.0,
+      envMapIntensity: 0.06,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
@@ -2435,8 +2744,9 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     const backLidTex = createTufBackLidTexture(maxAniso);
     const backLidMat = new THREE.MeshStandardMaterial({
       map: backLidTex,
-      roughness: 0.34,
-      metalness: 0.52,
+      roughness: 0.5,
+      metalness: 0.38,
+      envMapIntensity: 0.4,
     });
     const backLid = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 0.935), backLidMat);
     backLid.rotation.y = Math.PI;
@@ -2494,23 +2804,27 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
 
     const lavaBodyMat = new THREE.MeshStandardMaterial({
       color: 0x262a30,
-      roughness: 0.44,
-      metalness: 0.22,
+      roughness: 0.58,
+      metalness: 0.16,
+      envMapIntensity: 0.32,
     });
     const lavaDarkMat = new THREE.MeshStandardMaterial({
       color: 0x171a1f,
-      roughness: 0.56,
-      metalness: 0.18,
+      roughness: 0.72,
+      metalness: 0.12,
+      envMapIntensity: 0.25,
     });
     const silverTrimMat = new THREE.MeshStandardMaterial({
       color: 0x9aa2ad,
-      roughness: 0.3,
-      metalness: 0.72,
+      roughness: 0.48,
+      metalness: 0.48,
+      envMapIntensity: 0.42,
     });
     const keySideMat = new THREE.MeshStandardMaterial({
       color: 0xbac2cd,
-      roughness: 0.28,
-      metalness: 0.55,
+      roughness: 0.48,
+      metalness: 0.32,
+      envMapIntensity: 0.38,
     });
 
     // 1. Sculpted OpenStage 15 T Wedge + Curved Waterfall Stand Body (ExtrudeGeometry)
@@ -2613,7 +2927,7 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     lcdCanvas.width = 768;
     lcdCanvas.height = 224;
     const lcdCtx = lcdCanvas.getContext('2d')!;
-    const extMatch = device.shortName.match(/\d{4}/)?.[0] || '1201';
+    const extMatch = device.shortName.match(/\d{4}/)?.[0] || (device.id.startsWith('phone-new-') ? '----' : '1111');
     drawOpenStage15TLcd(lcdCtx, 768, 224, {
       timeStr: '13:15',
       dateStr: 'TUE 8 DEC 26',
@@ -2634,12 +2948,14 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     };
 
     screenMat = new THREE.MeshStandardMaterial({
+      color: 0x889485,
       map: lcdTexture,
       emissive: 0xffffff,
       emissiveMap: lcdTexture,
-      emissiveIntensity: 0.88,
-      roughness: 0.18,
-      metalness: 0.04,
+      emissiveIntensity: 0.44,
+      roughness: 0.78,
+      metalness: 0.0,
+      envMapIntensity: 0.08,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
@@ -2649,7 +2965,7 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     lcdPlane.position.set(0, 0.035, 0.003);
     lcdPodGroup.add(lcdPlane);
 
-    // Helper to place a tactile 3D metallic silver key with crisp printed legend on top
+    // Helper to place a tactile 3D metallic silver key with crisp printed legend on top & physical press animation
     const addSilverKey = (
       x: number,
       z: number,
@@ -2657,11 +2973,16 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
       d: number,
       mainText: string,
       subText = '',
+      actionType: InteractiveControlAction = 'phone-digit',
+      payload?: string,
+      controlLabel?: string,
       darkVariant = false
     ) => {
-      const topMat = getOpenStageKeyTopMaterial(mainText, subText, maxAniso, darkVariant);
+      const baseTopMat = getOpenStageKeyTopMaterial(mainText, subText, maxAniso, darkVariant);
+      // Clone material (shares GPU CanvasTexture, isolates per-button emissive hover/press highlight!)
+      const topMat = baseTopMat.clone();
       const sideMat = darkVariant ? lavaDarkMat : keySideMat;
-      const keyMesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.015, d), [
+      const keyMesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.017, d), [
         sideMat,
         sideMat,
         topMat,
@@ -2669,17 +2990,29 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
         sideMat,
         sideMat,
       ]);
-      keyMesh.position.set(x, 0.014, z);
-      keyMesh.castShadow = true;
+      keyMesh.position.set(x, 0.0145, z);
+      keyMesh.castShadow = false;
       deckGroup.add(keyMesh);
+
+      registerControl(
+        `key-${mainText}-${x.toFixed(2)}`,
+        controlLabel || `Tombol [${mainText}] · ${device.shortName}`,
+        keyMesh,
+        keyMesh,
+        actionType,
+        'y',
+        -0.0105,
+        payload ?? mainText,
+        topMat
+      );
     };
 
     // 4. Upper Horizontal Feature Keys (Volume -, Speakerphone, Volume +, Messages, Menu)
-    addSilverKey(-0.105, -0.092, 0.082, 0.034, '−');
-    addSilverKey(-0.008, -0.092, 0.082, 0.034, '🔊');
-    addSilverKey(0.089, -0.092, 0.082, 0.034, '+');
-    addSilverKey(0.242, -0.092, 0.098, 0.034, '✉');
-    addSilverKey(0.354, -0.092, 0.098, 0.034, '≡');
+    addSilverKey(-0.105, -0.092, 0.082, 0.034, '−', '', 'phone-vol-down', '-', `Volume Turun (−) · ${device.shortName}`);
+    addSilverKey(-0.008, -0.092, 0.082, 0.034, '🔊', '', 'phone-speaker', 'speaker', `Speakerphone / Angkat · ${device.shortName}`);
+    addSilverKey(0.089, -0.092, 0.082, 0.034, '+', '', 'phone-vol-up', '+', `Volume Naik (+) · ${device.shortName}`);
+    addSilverKey(0.242, -0.092, 0.098, 0.034, '✉', '', 'phone-messages', 'messages', `Pesan / Voicemail (✉) · ${device.shortName}`);
+    addSilverKey(0.354, -0.092, 0.098, 0.034, '≡', '', 'phone-menu', 'menu', `Menu Pengaturan (≡) · ${device.shortName}`);
 
     // 5. Standard 12-Key Silver Metallic Dialpad (3 x 4)
     const keypadRows: [string, string][][] = [
@@ -2707,16 +3040,26 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 3; c++) {
         const [main, sub] = keypadRows[r][c];
-        addSilverKey(-0.105 + c * 0.097, -0.012 + r * 0.058, 0.082, 0.042, main, sub);
+        addSilverKey(
+          -0.105 + c * 0.097,
+          -0.012 + r * 0.058,
+          0.082,
+          0.042,
+          main,
+          sub,
+          'phone-digit',
+          main,
+          `Tombol Dial [${main}] · ${device.shortName}`
+        );
       }
     }
 
     // 6. Bottom 3 Navigation Keys (▲, OK, ▼)
-    addSilverKey(-0.105, 0.242, 0.082, 0.036, '▲');
-    addSilverKey(-0.008, 0.242, 0.082, 0.036, 'OK');
-    addSilverKey(0.089, 0.242, 0.082, 0.036, '▼');
+    addSilverKey(-0.105, 0.242, 0.082, 0.036, '▲', '', 'phone-up', 'up', `Navigasi Atas (▲) / Redial · ${device.shortName}`);
+    addSilverKey(-0.008, 0.242, 0.082, 0.036, 'OK', '', 'phone-ok', 'ok', `Tombol [OK] / Panggil · ${device.shortName}`);
+    addSilverKey(0.089, 0.242, 0.082, 0.036, '▼', '', 'phone-down', 'down', `Navigasi Bawah (▼) / Hapus Digit · ${device.shortName}`);
 
-    // 7. Right Side: 8-Row White Paper Designation Strip + 8 Programmable Keys with Red LEDs
+    // 7. Right Side: 8-Row White Paper Designation Strip + 8 Pressable Programmable Keys with Attached Red LEDs
     const paperStripTex = getOpenStagePaperStripTexture(maxAniso);
     const paperStripMat = new THREE.MeshStandardMaterial({
       map: paperStripTex,
@@ -2730,14 +3073,24 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     paperStrip.position.set(0.258, 0.0095, 0.118);
     deckGroup.add(paperStrip);
 
-    // 8 Programmable Feature Keys beside paper strip + integrated red LED indicators
+    const progLabels = [
+      'Line 1 (Angkat/Tutup)',
+      'Line 2 (Tutup Panggilan)',
+      'Speed Dial Operator 1100',
+      'Speed Dial Tower PK (4444)',
+      'Transfer / Panel Telepon',
+      'Call Pickup Grup',
+      'Call Forward / WBM',
+      'Clear / Redial',
+    ];
+    // 8 Programmable Feature Keys beside paper strip + integrated red LEDs (LED travels down WITH the key!)
     for (let i = 0; i < 8; i++) {
       const kz = -0.01 + i * 0.0365;
-      const pKey = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.015, 0.022), keySideMat);
-      pKey.position.set(0.382, 0.013, kz);
+      const pKeyMat = keySideMat.clone();
+      const pKey = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.016, 0.022), pKeyMat);
+      pKey.position.set(0.382, 0.0135, kz);
       deckGroup.add(pKey);
 
-      // Tiny recessed red LED dot on each programmable key (first two active line LEDs)
       const ledMat = new THREE.MeshStandardMaterial({
         color: i < 2 ? 0xef4444 : 0x3b1717,
         emissive: 0xef4444,
@@ -2747,21 +3100,44 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
       if (i === 0) powerLeds.push(ledMat);
       if (i === 1) activityLeds.push(ledMat);
       const keyLed = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.006, 0.008), ledMat);
-      keyLed.position.set(0.362, 0.021, kz);
-      deckGroup.add(keyLed);
+      keyLed.position.set(-0.02, 0.0085, 0);
+      pKey.add(keyLed);
+
+      registerControl(
+        `prog-${i}`,
+        `Tombol F${i + 1}: ${progLabels[i]} · ${device.shortName}`,
+        pKey,
+        pKey,
+        'phone-prog-key',
+        'y',
+        -0.010,
+        String(i),
+        pKeyMat
+      );
     }
 
-    // 8. Left Recessed Handset Cradle (with visible hookswitch plunger when handset is lifted!)
+    // 8. Left Recessed Handset Cradle (with interactive hookswitch plunger that pops UP when off-hook!)
     const cradleBay = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.012, 0.65), lavaDarkMat);
     cradleBay.position.set(-0.33, 0.003, 0.0);
     deckGroup.add(cradleBay);
 
-    // Subtle hookswitch tab + cradle speaker wells visible when handset is off-hook
-    const hookSwitch = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.022, 0.042), lavaBodyMat);
-    hookSwitch.position.set(-0.33, 0.012, -0.15);
-    deckGroup.add(hookSwitch);
+    const hookSwitchMat = lavaBodyMat.clone();
+    hookSwitchMesh = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.024, 0.048), hookSwitchMat);
+    hookSwitchMesh.position.set(-0.33, 0.012, -0.15);
+    deckGroup.add(hookSwitchMesh);
+    registerControl(
+      'hookswitch',
+      `Tutup Gagang (Hookswitch) · ${device.shortName}`,
+      hookSwitchMesh,
+      hookSwitchMesh,
+      'phone-handset',
+      'y',
+      -0.01,
+      'hookswitch',
+      hookSwitchMat
+    );
 
-    // Sculpted arched handset spine (ExtrudeGeometry side silhouette matching reference curve)
+    // Sculpted arched handset spine (clickable directly in 3D to lift to left ear!)
     const hsGeo = createOpenStageHandsetGeometry(0.155);
     const handsetMat = new THREE.MeshStandardMaterial({
       color: 0x22262c,
@@ -2772,6 +3148,17 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     handsetMesh.position.set(-0.33, 0.004, 0.0);
     handsetMesh.castShadow = true;
     deckGroup.add(handsetMesh);
+    registerControl(
+      'handset',
+      `Angkat Gagang Telepon · ${device.shortName}`,
+      handsetMesh,
+      handsetMesh,
+      'phone-handset',
+      'y',
+      0.018,
+      'handset',
+      handsetMat
+    );
 
     // Left-flank RJ9 handset cord socket boot on the phone base (anchor for both resting & lifted cords)
     handsetBaseJackLocal = new THREE.Vector3(-0.485, 0.055, -0.02);
@@ -2800,15 +3187,15 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
       );
     }
     const coilCurve = new THREE.CatmullRomCurve3(coilPoints);
-    const coilGeo = new THREE.TubeGeometry(coilCurve, 96, 0.0085, 6, false);
+    const coilGeo = new THREE.TubeGeometry(coilCurve, 80, 0.0085, 6, false);
     restingCoilMesh = new THREE.Mesh(coilGeo, lavaDarkMat);
-    restingCoilMesh.castShadow = true;
+    restingCoilMesh.castShadow = false;
     group.add(restingCoilMesh);
 
     // Ringing yellow halo (visible when phone is ringing!)
     ringHalo = new THREE.Mesh(
       new THREE.RingGeometry(0.56, 0.68, 32),
-      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
     );
     ringHalo.rotation.x = -Math.PI / 2;
     ringHalo.position.y = 0.018;
@@ -2822,7 +3209,7 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
   // Selection Indicator Ring on base
   const selectRing = new THREE.Mesh(
     new THREE.RingGeometry(selectRadius * 0.9, selectRadius, 32),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })
   );
   selectRing.rotation.x = -Math.PI / 2;
   selectRing.position.y = device.category === 'core-pabx' || device.category === 'network-switch' ? -0.28 : 0.015;
@@ -2849,6 +3236,7 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     laptopScreen,
     phoneLcd,
     handsetMesh,
+    hookSwitchMesh,
     restingCoilMesh,
     handsetBaseJackLocal,
     keyboardMat,
@@ -2856,5 +3244,6 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     selectRing,
     portAnchors,
     labelOffset,
+    interactiveControls,
   };
 }

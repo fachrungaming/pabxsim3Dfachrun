@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CABLE_COLOR_HEX, HARDWARE_DEVICES } from '../data/hardwareCatalog';
+import { audioEngine } from '../engine/audioEngine';
 import { findCablePath, isDevicePowered, isPhoneRegistered, usePbxStore } from '../store/usePbxStore';
-import type { CameraPresetId } from '../types/pbx';
+import type { CameraPresetId, PowerGroupId } from '../types/pbx';
 import {
   buildFirstPersonLeftEarHandset,
   buildHardwareDeviceRig,
@@ -16,6 +17,7 @@ import {
   drawOpenStage15TLcd,
   updateDynamicCoiledCordMesh,
   type DeviceMeshRig,
+  type InteractiveControl,
 } from './labModels';
 
 const LCD_DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -48,15 +50,15 @@ interface ProjectedLabel {
 }
 
 const CAMERA_PRESETS: Record<CameraPresetId, { pos: [number, number, number]; target: [number, number, number] }> = {
-  isometric: { pos: [0.6, 8.8, 12.2], target: [0.0, 1.1, 0.2] },
-  'room-overview': { pos: [11.5, 8.2, 11.8], target: [-0.4, 1.3, -0.3] },
-  'top-down': { pos: [0.0, 17.5, 0.8], target: [0.0, 0.8, 0.2] },
+  isometric: { pos: [0.6, 10.2, 14.8], target: [0.2, 1.0, 1.8] },
+  'room-overview': { pos: [12.0, 8.6, 13.2], target: [0.0, 1.2, 0.6] },
+  'top-down': { pos: [0.0, 18.8, 1.4], target: [0.0, 0.8, 1.2] },
   'pabx-rack': { pos: [-3.4, 2.2, 1.8], target: [-3.4, 1.6, -3.4] },
   'mdf-analog': { pos: [5.4, 2.2, -0.4], target: [5.4, 1.7, -4.3] },
   'pc-maintenance': { pos: [-4.6, 2.0, 3.0], target: [-4.6, 1.5, 0.5] },
   'pc-operator': { pos: [-0.8, 2.0, 3.0], target: [-0.8, 1.5, 0.5] },
   'pc-billing': { pos: [3.0, 2.0, 3.0], target: [3.0, 1.5, 0.5] },
-  'ip-phone': { pos: [-2.8, 2.35, 6.2], target: [-2.8, 1.05, 3.65] },
+  'ip-phone': { pos: [-1.8, 3.3, 9.6], target: [-0.4, 1.05, 4.9] },
 };
 
 // Pre-allocated math helpers (zero GC inside animation loop)
@@ -129,7 +131,11 @@ function detectSoftwareGl(): boolean {
 export const LabCanvas3D: React.FC = () => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const focusDeviceRef = useRef<((deviceId: string) => void) | null>(null);
+  const labelBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const toastTimerRef = useRef<number | null>(null);
   const [labels, setLabels] = useState<ProjectedLabel[]>([]);
+  const [hoveredControlTip, setHoveredControlTip] = useState<string | null>(null);
+  const [actionToast, setActionToast] = useState<string | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
 
   const show3dLabels = usePbxStore((s) => s.show3dLabels);
@@ -162,10 +168,11 @@ export const LabCanvas3D: React.FC = () => {
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.toneMappingExposure = 0.88;
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
     renderer.setSize(container.clientWidth || 800, container.clientHeight || 600);
     container.appendChild(renderer.domElement);
 
@@ -177,8 +184,9 @@ export const LabCanvas3D: React.FC = () => {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b1120);
     scene.fog = new THREE.FogExp2(0x0b1120, 0.022);
+    scene.environmentIntensity = 0.42;
 
-    // Mandatory studio environment reflection
+    // Mandatory studio environment reflection (softened via scene.environmentIntensity for zero glare)
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     pmremGenerator.dispose();
@@ -210,11 +218,11 @@ export const LabCanvas3D: React.FC = () => {
     controls.target.set(...CAMERA_PRESETS.isometric.target);
     controls.update();
 
-    // Balanced 3-Point Studio Lighting Rig
-    const hemiLight = new THREE.HemisphereLight(0xcbd5e1, 0x0f172a, 0.9);
+    // Calibrated Anti-Glare 3-Point Studio Lighting Rig
+    const hemiLight = new THREE.HemisphereLight(0xb8c4d4, 0x0b1120, 0.62);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff4e6, 1.55);
+    const keyLight = new THREE.DirectionalLight(0xfff8ee, 0.92);
     keyLight.position.set(7.5, 12.5, 8.5);
     if (!isSoftwareGl) {
       keyLight.castShadow = true;
@@ -228,16 +236,57 @@ export const LabCanvas3D: React.FC = () => {
     }
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.28);
     rimLight.position.set(-9, 6, -8);
     scene.add(rimLight);
 
-    // Build Room & All 16 Hardware Device Rigs
-    const maxAniso = renderer.capabilities.getMaxAnisotropy();
-    buildLabRoomEnvironment(scene, maxAniso);
+    // Build Room & All Hardware Device Rigs
+    const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    const { roomGroup, floorMesh } = buildLabRoomEnvironment(scene, maxAniso);
+
+    // Subtle floor target reticle & click pulse ring for floor-click POV teleport
+    const floorReticleGroup = new THREE.Group();
+    floorReticleGroup.visible = false;
+    const reticleOuterMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.75,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const reticleOuter = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.28, 32), reticleOuterMat);
+    reticleOuter.rotation.x = -Math.PI / 2;
+    const reticleInnerMat = new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const reticleInner = new THREE.Mesh(new THREE.CircleGeometry(0.055, 20), reticleInnerMat);
+    reticleInner.rotation.x = -Math.PI / 2;
+    floorReticleGroup.add(reticleOuter, reticleInner);
+    floorReticleGroup.position.y = 0.015;
+    scene.add(floorReticleGroup);
+
+    const floorPulseMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const floorPulseRing = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.25, 32), floorPulseMat);
+    floorPulseRing.rotation.x = -Math.PI / 2;
+    floorPulseRing.visible = false;
+    scene.add(floorPulseRing);
+    let floorPulseStart = 0;
+    let floorPulseActive = false;
 
     const rigs = new Map<string, DeviceMeshRig>();
     const hitBoxes: THREE.Object3D[] = [];
+    const allInteractiveControls: InteractiveControl[] = [];
+    const controlHitMeshes: THREE.Object3D[] = [];
     const portWorldPositions = new Map<string, THREE.Vector3>();
 
     HARDWARE_DEVICES.forEach((dev) => {
@@ -246,6 +295,11 @@ export const LabCanvas3D: React.FC = () => {
       rig.group.updateMatrixWorld(true);
       rigs.set(dev.id, rig);
       hitBoxes.push(rig.hitBox);
+
+      rig.interactiveControls.forEach((ctrl) => {
+        allInteractiveControls.push(ctrl);
+        controlHitMeshes.push(ctrl.hitMesh);
+      });
 
       rig.portAnchors.forEach((localPos, portId) => {
         const worldPos = localPos.clone().applyMatrix4(rig.group.matrixWorld);
@@ -270,9 +324,12 @@ export const LabCanvas3D: React.FC = () => {
       packetPool.push(m);
     }
 
+    let lastCablesRef = usePbxStore.getState().cables;
     let lastCableSig = '';
     const rebuildCables = () => {
       const cables = usePbxStore.getState().cables;
+      if (lastCableSig !== '' && cables === lastCablesRef) return;
+      lastCablesRef = cables;
       const sig = cables.map((c) => `${c.id}:${c.fromPortId}:${c.toPortId}:${c.color}`).join('|');
       if (sig === lastCableSig) return;
       lastCableSig = sig;
@@ -353,17 +410,318 @@ export const LabCanvas3D: React.FC = () => {
       transitioning = false;
     });
 
-    // Raycasting (click to select device + throttled hover cursor)
+    // Raycasting (interactive 3D physical buttons/switches first, then device body selection)
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let pointerDownX = 0;
     let pointerDownY = 0;
     let lastHoverTime = 0;
+    let hoveredControl: InteractiveControl | null = null;
+    let activeDownControl: InteractiveControl | null = null;
+
+    const showToast = (msg: string) => {
+      setActionToast(msg);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = window.setTimeout(() => {
+        setActionToast(null);
+      }, 2200);
+    };
 
     const updatePointer = (e: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    };
+
+    const candidateControlMeshes: THREE.Object3D[] = [];
+    const pickVisibleControl = (deviceHits?: THREE.Intersection[]): InteractiveControl | null => {
+      // Two-stage fast raycast: only test interactive button meshes on intersected device hitboxes
+      const boxHits = deviceHits ?? raycaster.intersectObjects(hitBoxes, false);
+      if (boxHits.length === 0) return null;
+
+      candidateControlMeshes.length = 0;
+      for (let i = 0; i < boxHits.length; i++) {
+        const devId = boxHits[i].object.userData.deviceId as string | undefined;
+        const rig = devId ? rigs.get(devId) : undefined;
+        if (rig && rig.interactiveControls.length > 0) {
+          for (let j = 0; j < rig.interactiveControls.length; j++) {
+            candidateControlMeshes.push(rig.interactiveControls[j].hitMesh);
+          }
+        }
+      }
+      if (candidateControlMeshes.length === 0) return null;
+
+      const hits = raycaster.intersectObjects(candidateControlMeshes, false);
+      for (const h of hits) {
+        let cur: THREE.Object3D | null = h.object;
+        let vis = true;
+        while (cur) {
+          if (!cur.visible) {
+            vis = false;
+            break;
+          }
+          cur = cur.parent;
+        }
+        if (vis && h.object.userData.controlRef) {
+          return h.object.userData.controlRef as InteractiveControl;
+        }
+      }
+      return null;
+    };
+
+    const pickVisibleFloorPoint = (): THREE.Vector3 | null => {
+      const roomHits = raycaster.intersectObjects(roomGroup.children, true);
+      if (roomHits.length === 0 || roomHits[0].object !== floorMesh) return null;
+      const p = roomHits[0].point;
+      // Keep POV inside the lab room bounds (in front of back wall z = -4.65)
+      if (p.z < -4.2 || p.z > 10.4 || p.x < -12.5 || p.x > 12.5) return null;
+      return p;
+    };
+
+    const movePovAboveFloor = (pt: THREE.Vector3) => {
+      const px = THREE.MathUtils.clamp(pt.x, -11.5, 11.5);
+      const pz = THREE.MathUtils.clamp(pt.z, -4.0, 10.0);
+      const eyeY = 1.85;
+      const stNow = usePbxStore.getState();
+
+      // Determine horizontal forward gaze vector (preserve current heading unless steep top-down)
+      let fx = 0;
+      let fz = -1;
+      if (stNow.vrMode) {
+        fx = Math.sin(vrYaw);
+        fz = -Math.cos(vrYaw);
+      } else {
+        const dx = controls.target.x - camera.position.x;
+        const dz = controls.target.z - camera.position.z;
+        const horizLen = Math.hypot(dx, dz);
+        if (horizLen > 0.45) {
+          fx = dx / horizLen;
+          fz = dz / horizLen;
+        } else {
+          // From top-down view, look toward the center of the lab room
+          const cx = 0 - px;
+          const cz = 0.5 - pz;
+          const cLen = Math.hypot(cx, cz);
+          if (cLen > 0.2) {
+            fx = cx / cLen;
+            fz = cz / cLen;
+          }
+        }
+      }
+
+      const lookDist = 2.6;
+      const targetX = px + fx * lookDist;
+      const targetY = 1.22;
+      const targetZ = pz + fz * lookDist;
+
+      _camGoalPos.set(px, eyeY, pz);
+      _camGoalTarget.set(targetX, targetY, targetZ);
+
+      const gdx = targetX - px;
+      const gdy = targetY - eyeY;
+      const gdz = targetZ - pz;
+      const gHoriz = Math.hypot(gdx, gdz) || 0.001;
+      vrGoalYaw = Math.atan2(gdx, -gdz);
+      vrGoalPitch = THREE.MathUtils.clamp(Math.atan2(gdy, gHoriz), -1.1, 0.85);
+      transitioning = true;
+
+      floorPulseRing.position.set(px, 0.018, pz);
+      floorPulseRing.scale.set(1, 1, 1);
+      floorPulseMat.opacity = 0.85;
+      floorPulseRing.visible = true;
+      floorPulseStart = performance.now();
+      floorPulseActive = true;
+
+      showToast(`POV diarahkan ke atas lantai (X ${px.toFixed(1)}, Z ${pz.toFixed(1)})`);
+    };
+
+    const executeControlAction = (ctrl: InteractiveControl) => {
+      const st = usePbxStore.getState();
+      const dev = HARDWARE_DEVICES.find((d) => d.id === ctrl.deviceId);
+      const devName = dev?.shortName || ctrl.deviceId;
+      st.selectDevice(ctrl.deviceId, true);
+
+      if (ctrl.actionType === 'power-toggle') {
+        audioEngine.playMechanicalClick(true);
+        const grp = (ctrl.payload || dev?.powerGroup) as PowerGroupId | undefined;
+        if (grp) {
+          const wasOn = st.power[grp];
+          st.togglePower(grp);
+          showToast(`${devName}: Daya ${wasOn ? 'DIMATIKAN (OFF)' : 'DINYALAKAN (ON)'}`);
+        }
+        return;
+      }
+
+      if (ctrl.actionType === 'pabx-sync') {
+        audioEngine.playMechanicalClick(true);
+        if (!isDevicePowered(ctrl.deviceId, st.power)) {
+          showToast(`${devName} sedang OFF — nyalakan sakelar daya dulu`);
+          return;
+        }
+        if (ctrl.deviceId === 'pabx-ex') {
+          st.restartSipTrunk(true);
+          showToast(`${devName}: Restart SIP Trunk (172.24.8.1) dipicu`);
+        } else {
+          const res = st.forceMultiNodeSync();
+          showToast(`${devName}: ${res.msg}`);
+        }
+        return;
+      }
+
+      if (ctrl.actionType === 'laptop-key') {
+        audioEngine.playMechanicalClick(false);
+        showToast(`${devName}: ${ctrl.label} ditekan`);
+        return;
+      }
+
+      if (ctrl.actionType === 'laptop-enter') {
+        audioEngine.playMechanicalClick(false);
+        if (!isDevicePowered(ctrl.deviceId, st.power)) {
+          showToast(`${devName} dalam keadaan OFF`);
+          return;
+        }
+        if (ctrl.deviceId === 'pc-maint' && !st.wbmSessionUser) {
+          const res = st.wbmLogin('@fachrunhdyt', 'fachrunhdyt');
+          showToast(res.ok ? 'PC Maintenance: Login WBM (@fachrunhdyt) berhasil' : res.msg);
+        } else if (ctrl.deviceId === 'pc-billing' && !st.billingLoggedIn) {
+          st.setBillingLoggedIn(true);
+          showToast('PC Billing: Login Portal Billing (@fachrunhdyt) berhasil');
+        } else {
+          showToast(`${devName}: Tombol [ENTER] ditekan`);
+        }
+        return;
+      }
+
+      // OpenStage 15 T Telephone Interactive Controls
+      const ph = st.phones.find((p) => p.deviceId === ctrl.deviceId);
+      if (!ph) return;
+      const phonePowered = isDevicePowered(ctrl.deviceId, st.power);
+      if (!phonePowered) {
+        audioEngine.playMechanicalClick(false);
+        showToast(`${devName} mati (OFF) — nyalakan daya telepon terlebih dahulu`);
+        return;
+      }
+
+      const incomingRinging = st.activeCalls.some(
+        (c) => c.status === 'ringing' && c.targetExtensions.includes(ph.subscriberNumber)
+      );
+
+      switch (ctrl.actionType) {
+        case 'phone-digit': {
+          const digit = ctrl.payload || '0';
+          st.pressPhoneDigit(ph.id, digit);
+          showToast(`Ext ${ph.subscriberNumber}: Tombol [${digit}] ditekan`);
+          break;
+        }
+        case 'phone-ok': {
+          audioEngine.playMechanicalClick(false);
+          if (incomingRinging) {
+            st.answerCallOnPhone(ph.id);
+            showToast(`Ext ${ph.subscriberNumber}: Panggilan masuk dijawab [OK]`);
+          } else if (ph.dialBuffer.trim().length > 0) {
+            const target = ph.dialBuffer.trim();
+            st.dialFromPhone(ph.id);
+            showToast(`Ext ${ph.subscriberNumber}: Memanggil ${target}...`);
+          } else {
+            st.togglePhoneOffHook(ph.id);
+            showToast(`Ext ${ph.subscriberNumber}: ${ph.offHook ? 'Gagang ditutup' : 'Gagang diangkat'}`);
+          }
+          break;
+        }
+        case 'phone-down': {
+          audioEngine.playMechanicalClick(false);
+          if (ph.dialBuffer.length > 0) {
+            st.updatePhoneConfig(ph.id, { dialBuffer: ph.dialBuffer.slice(0, -1) });
+            showToast(`Ext ${ph.subscriberNumber}: Hapus 1 digit terakhir`);
+          } else {
+            showToast(`Ext ${ph.subscriberNumber}: Navigasi Bawah (▼)`);
+          }
+          break;
+        }
+        case 'phone-up': {
+          audioEngine.playMechanicalClick(false);
+          if (ph.dialBuffer.length === 0) {
+            st.updatePhoneConfig(ph.id, { dialBuffer: '1100' });
+            showToast(`Ext ${ph.subscriberNumber}: Quick-fill Operator 1100 (tekan OK)`);
+          } else {
+            showToast(`Ext ${ph.subscriberNumber}: Navigasi Atas (▲)`);
+          }
+          break;
+        }
+        case 'phone-speaker': {
+          audioEngine.playMechanicalClick(false);
+          if (incomingRinging) {
+            st.answerCallOnPhone(ph.id);
+            showToast(`Ext ${ph.subscriberNumber}: Jawab via Speakerphone`);
+          } else {
+            st.togglePhoneOffHook(ph.id);
+            showToast(`Ext ${ph.subscriberNumber}: Speakerphone ${ph.offHook ? 'OFF' : 'ON'}`);
+          }
+          break;
+        }
+        case 'phone-handset': {
+          audioEngine.playMechanicalClick(true);
+          if (incomingRinging && !ph.offHook) {
+            st.answerCallOnPhone(ph.id);
+            showToast(`Ext ${ph.subscriberNumber}: Gagang diangkat — panggilan dijawab`);
+          } else {
+            st.togglePhoneOffHook(ph.id);
+            showToast(`Ext ${ph.subscriberNumber}: ${ph.offHook ? 'Gagang ditutup (On-Hook)' : 'Gagang diangkat (Off-Hook)'}`);
+          }
+          break;
+        }
+        case 'phone-vol-down':
+        case 'phone-vol-up': {
+          const extTag = ph.subscriberNumber ? `Ext ${ph.subscriberNumber}` : ph.name;
+          audioEngine.playMechanicalClick(false);
+          showToast(`${extTag}: Volume ${ctrl.actionType === 'phone-vol-up' ? 'Naik (+)' : 'Turun (−)'}`);
+          break;
+        }
+        case 'phone-messages': {
+          const extTag = ph.subscriberNumber ? `Ext ${ph.subscriberNumber}` : ph.name;
+          audioEngine.playMechanicalClick(false);
+          showToast(`${extTag}: Kotak Pesan (${st.ucSmart.messages.length} Voicemail)`);
+          break;
+        }
+        case 'phone-menu': {
+          const extTag = ph.subscriberNumber ? `Ext ${ph.subscriberNumber}` : ph.name;
+          audioEngine.playMechanicalClick(false);
+          showToast(`${extTag}: Menu Pengaturan OpenStage 15 T`);
+          break;
+        }
+        case 'phone-prog-key': {
+          const extTag = ph.subscriberNumber ? `Ext ${ph.subscriberNumber}` : ph.name;
+          audioEngine.playMechanicalClick(false);
+          const idx = Number(ctrl.payload ?? '0');
+          if (idx === 0) {
+            st.togglePhoneOffHook(ph.id);
+            showToast(`${extTag}: Line 1 ${ph.offHook ? 'Ditutup' : 'Aktif'}`);
+          } else if (idx === 1) {
+            st.hangupOnPhone(ph.id);
+            showToast(`${extTag}: Panggilan diakhiri (Line 2)`);
+          } else if (idx === 2) {
+            st.dialFromPhone(ph.id, '1100');
+            showToast(`${extTag}: Speed Dial Operator (1100)`);
+          } else if (idx === 3) {
+            st.dialFromPhone(ph.id, '4444');
+            showToast(`${extTag}: Speed Dial Tower PK (4444)`);
+          } else if (idx === 4) {
+            showToast(`${extTag}: Mode Transfer dibuka di Panel Telepon`);
+          } else if (idx === 5) {
+            st.triggerPhonePickupKey(ph.id);
+            showToast(`${extTag}: Call Pickup Grup dipicu`);
+          } else if (idx === 6) {
+            st.setActiveTab('wbm');
+            showToast(`${extTag}: Membuka Call Forwarding (WBM)`);
+          } else {
+            st.updatePhoneConfig(ph.id, { dialBuffer: '' });
+            showToast(`${extTag}: Dial buffer dibersihkan`);
+          }
+          break;
+        }
+      }
     };
 
     const onPointerDown = (e: PointerEvent) => {
@@ -374,9 +732,20 @@ export const LabCanvas3D: React.FC = () => {
         vrLastX = e.clientX;
         vrLastY = e.clientY;
       }
+      updatePointer(e);
+      raycaster.setFromCamera(pointer, camera);
+      const hitCtrl = pickVisibleControl();
+      if (hitCtrl) {
+        activeDownControl = hitCtrl;
+        hitCtrl.isDown = true;
+      }
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      if (activeDownControl && Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) > 6) {
+        activeDownControl.isDown = false;
+        activeDownControl = null;
+      }
       if (usePbxStore.getState().vrMode && vrDragging) {
         transitioning = false;
         vrYaw -= (e.clientX - vrLastX) * 0.0045;
@@ -390,23 +759,65 @@ export const LabCanvas3D: React.FC = () => {
       lastHoverTime = now;
       updatePointer(e);
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(hitBoxes, false);
-      renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+      const boxHits = raycaster.intersectObjects(hitBoxes, false);
+      const hitCtrl = pickVisibleControl(boxHits);
+      if (hitCtrl !== hoveredControl) {
+        hoveredControl = hitCtrl;
+        setHoveredControlTip(hitCtrl ? hitCtrl.label : null);
+      }
+      if (hitCtrl) {
+        floorReticleGroup.visible = false;
+        renderer.domElement.style.cursor = 'pointer';
+        return;
+      }
+      if (boxHits.length > 0) {
+        floorReticleGroup.visible = false;
+        renderer.domElement.style.cursor = 'pointer';
+        return;
+      }
+      const floorPt = pickVisibleFloorPoint();
+      if (floorPt) {
+        floorReticleGroup.position.set(floorPt.x, 0.015, floorPt.z);
+        floorReticleGroup.visible = true;
+        renderer.domElement.style.cursor = 'pointer';
+      } else {
+        floorReticleGroup.visible = false;
+        renderer.domElement.style.cursor = 'grab';
+      }
     };
 
     const onPointerUp = (e: PointerEvent) => {
       vrDragging = false;
+      const downCtrl = activeDownControl;
+      if (activeDownControl) {
+        activeDownControl.isDown = false;
+        activeDownControl = null;
+      }
       const dist = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
       if (dist > 6) return;
+
       updatePointer(e);
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(hitBoxes, false);
-      if (hits.length > 0) {
-        const deviceId = hits[0].object.userData.deviceId as string;
+      const boxHits = raycaster.intersectObjects(hitBoxes, false);
+      const hitCtrl = pickVisibleControl(boxHits) || downCtrl;
+      if (hitCtrl) {
+        hitCtrl.pulseUntil = performance.now() + 160;
+        executeControlAction(hitCtrl);
+        return;
+      }
+
+      if (boxHits.length > 0) {
+        const deviceId = boxHits[0].object.userData.deviceId as string;
         if (deviceId) {
           usePbxStore.getState().selectDevice(deviceId, true);
           focusOnDevice(deviceId);
         }
+        return;
+      }
+
+      const floorPt = pickVisibleFloorPoint();
+      if (floorPt) {
+        movePovAboveFloor(floorPt);
       }
     };
 
@@ -427,13 +838,33 @@ export const LabCanvas3D: React.FC = () => {
 
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
+      renderer.shadowMap.needsUpdate = true;
     }
 
     // Animation Loop (paced properly for software WebGL via afterDraw)
     let frameId = 0;
     let disposed = false;
     let lastTime = performance.now();
-    let lastLabelSync = 0;
+
+    // Reference-cached state snapshots for zero-GC, high-FPS tick execution
+    const ringingExts = new Set<string>();
+    const phoneByDeviceId = new Map<string, (typeof phones)[number]>();
+    const extByCallno = new Map<string, ReturnType<typeof usePbxStore.getState>['extensions'][number]>();
+    let cachedActiveCallsRef: unknown = null;
+    let cachedPhonesRef: unknown = null;
+    let cachedExtensionsRef: unknown = null;
+    let cachedReachCablesRef: unknown = null;
+    let cachedReachPowerRef: unknown = null;
+    let reachableWbm = true;
+    let connectedAtt = true;
+    let connectedBill = true;
+    let lastCordSig = '';
+    let prevPoolCount = 0;
+    let lastLabelMetaSig = '';
+    let lastClockSecKey = -1;
+    let cachedTimeStr = '13:15';
+    let cachedDateStr = 'TUE 8 DEC 26';
+    let shadowDirty = !isSoftwareGl;
 
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -529,19 +960,60 @@ export const LabCanvas3D: React.FC = () => {
         controls.update();
       }
 
-      // Determine ringing phone device IDs
-      const ringingExts = new Set(
-        state.activeCalls.filter((c) => c.status === 'ringing').flatMap((c) => c.targetExtensions)
-      );
+      // Sync reference-cached Maps & Reachability ONLY when store slices change (zero per-frame GC!)
+      if (state.activeCalls !== cachedActiveCallsRef) {
+        cachedActiveCallsRef = state.activeCalls;
+        ringingExts.clear();
+        for (let i = 0; i < state.activeCalls.length; i++) {
+          const c = state.activeCalls[i];
+          if (c.status === 'ringing') {
+            for (let j = 0; j < c.targetExtensions.length; j++) {
+              ringingExts.add(c.targetExtensions[j]);
+            }
+          }
+        }
+      }
+      if (state.phones !== cachedPhonesRef) {
+        cachedPhonesRef = state.phones;
+        phoneByDeviceId.clear();
+        for (let i = 0; i < state.phones.length; i++) {
+          phoneByDeviceId.set(state.phones[i].deviceId, state.phones[i]);
+        }
+      }
+      if (state.extensions !== cachedExtensionsRef) {
+        cachedExtensionsRef = state.extensions;
+        extByCallno.clear();
+        for (let i = 0; i < state.extensions.length; i++) {
+          extByCallno.set(state.extensions[i].callno, state.extensions[i]);
+        }
+      }
+      if (state.cables !== cachedReachCablesRef || state.power !== cachedReachPowerRef) {
+        cachedReachCablesRef = state.cables;
+        cachedReachPowerRef = state.power;
+        const dcOn = isDevicePowered('pabx-dc', state.power);
+        reachableWbm = dcOn && !!findCablePath('pc-maint', 'pabx-dc', state.cables, state.power);
+        connectedAtt = dcOn && !!findCablePath('pc-operator', 'pabx-dc', state.cables, state.power);
+        connectedBill = dcOn && !!findCablePath('pc-billing', 'pabx-dc', state.cables, state.power);
+      }
 
       // Update Device LEDs, Screens, OpenStage 15 T Live LCDs, Ringing Halos, Selection Rings
       const pulseWave = 0.5 + 0.5 * Math.sin(now * 0.008);
-      const clockNow = new Date();
-      const clockSecKey = Math.floor(clockNow.getTime() / 1000);
-      const { timeStr, dateStr } = formatPhoneClockOpenStage(clockNow);
+      const clockSecKey = Math.floor(Date.now() / 1000);
+      if (clockSecKey !== lastClockSecKey) {
+        lastClockSecKey = clockSecKey;
+        const formatted = formatPhoneClockOpenStage(new Date());
+        cachedTimeStr = formatted.timeStr;
+        cachedDateStr = formatted.dateStr;
+      }
 
       // Detect active off-hook phone for immersive Left-Ear Handset POV + Live Connected Coiled Cord
-      const liftedPhone = state.phones.find((p) => p.offHook);
+      let liftedPhone: (typeof phones)[number] | undefined;
+      for (let i = 0; i < state.phones.length; i++) {
+        if (state.phones[i].offHook) {
+          liftedPhone = state.phones[i];
+          break;
+        }
+      }
       const liftedDevId = liftedPhone ? liftedPhone.deviceId : null;
       if (liftedDevId) {
         activeCordDeviceId = liftedDevId;
@@ -555,9 +1027,8 @@ export const LabCanvas3D: React.FC = () => {
       handsetLiftT = THREE.MathUtils.damp(handsetLiftT, targetLift, 7.5, dt);
       if (handsetLiftT > 0.01 && activeCordDeviceId) {
         fpHandset.visible = true;
-        const swayX = Math.sin(now * 0.0021) * 0.0035 * handsetLiftT;
-        const swayY = Math.cos(now * 0.0017) * 0.003 * handsetLiftT;
-        // Sweep from below-left (-0.40, -0.48, -0.28) up into natural left-ear holding pose
+        const swayX = Math.sin(now * 0.0021) * 0.003 * handsetLiftT;
+        const swayY = Math.cos(now * 0.0017) * 0.0025 * handsetLiftT;
         fpHandset.position.set(
           THREE.MathUtils.lerp(-0.4, -0.23, handsetLiftT) + swayX,
           THREE.MathUtils.lerp(-0.48, -0.055, handsetLiftT) + swayY,
@@ -569,13 +1040,16 @@ export const LabCanvas3D: React.FC = () => {
           THREE.MathUtils.lerp(0.35, 0.08, handsetLiftT)
         );
 
-        // Update camera world matrix first so the coiled cord stays 100% welded to mouthpiece with 0-frame lag
         camera.updateMatrixWorld(true);
         const liftedRig = rigs.get(activeCordDeviceId);
         if (liftedRig?.handsetBaseJackLocal) {
           fpCordAnchor.getWorldPosition(_cordStart);
           _cordEnd.copy(liftedRig.handsetBaseJackLocal).applyMatrix4(liftedRig.group.matrixWorld);
-          updateDynamicCoiledCordMesh(liveHandsetCord, _cordStart, _cordEnd);
+          const cordSig = `${_cordStart.x.toFixed(3)},${_cordStart.y.toFixed(3)},${_cordStart.z.toFixed(3)}|${activeCordDeviceId}`;
+          if (cordSig !== lastCordSig) {
+            lastCordSig = cordSig;
+            updateDynamicCoiledCordMesh(liveHandsetCord, _cordStart, _cordEnd);
+          }
           liveHandsetCord.visible = true;
         } else {
           liveHandsetCord.visible = false;
@@ -584,11 +1058,12 @@ export const LabCanvas3D: React.FC = () => {
         fpHandset.visible = false;
         liveHandsetCord.visible = false;
         activeCordDeviceId = null;
+        lastCordSig = '';
       }
 
       rigs.forEach((rig) => {
         const powered = isDevicePowered(rig.deviceId, state.power);
-        const ph = rig.phoneLcd || rig.ringHalo ? state.phones.find((p) => p.deviceId === rig.deviceId) : undefined;
+        const ph = rig.phoneLcd || rig.ringHalo ? phoneByDeviceId.get(rig.deviceId) : undefined;
         const isRinging = !!(ph && ringingExts.has(ph.subscriberNumber) && powered);
 
         // Hide desk handset & resting coiled cord while lifted to user's left ear (replaced by live stretched cord)
@@ -597,34 +1072,40 @@ export const LabCanvas3D: React.FC = () => {
           (ph.offHook || (rig.deviceId === activeCordDeviceId && handsetLiftT > 0.01))
         );
         if (rig.handsetMesh && ph) {
-          rig.handsetMesh.visible = !isHandsetActive;
+          const nextVis = !isHandsetActive;
+          if (rig.handsetMesh.visible !== nextVis) {
+            rig.handsetMesh.visible = nextVis;
+            shadowDirty = true;
+          }
         }
         if (rig.restingCoilMesh && ph) {
           rig.restingCoilMesh.visible = !isHandsetActive;
         }
 
-        rig.powerLeds.forEach((m) => {
-          m.emissiveIntensity = powered ? 1.5 : 0.0;
+        for (let i = 0; i < rig.powerLeds.length; i++) {
+          const m = rig.powerLeds[i];
+          m.emissiveIntensity = powered ? 0.85 : 0.0;
           if (!rig.phoneLcd) {
             m.color.setHex(powered ? 0x10b981 : 0x1e293b);
           }
-        });
-        rig.activityLeds.forEach((m) => {
-          m.emissiveIntensity = powered ? 0.5 + pulseWave * 1.1 : 0.0;
-        });
+        }
+        for (let i = 0; i < rig.activityLeds.length; i++) {
+          rig.activityLeds[i].emissiveIntensity = powered ? 0.32 + pulseWave * 0.45 : 0.0;
+        }
 
-        // Live OpenStage 15 T LCD Screen (Exact Reference 2-Line Template)
+        // Live OpenStage 15 T LCD Screen (Exact Reference 2-Line Template, Anti-Glare)
         if (rig.phoneLcd && ph) {
-          const ext = state.extensions.find((e) => e.callno === ph.subscriberNumber);
+          const ext = extByCallno.get(ph.subscriberNumber);
           const reg = isPhoneRegistered(ph, state);
-          const extNumber = ph.subscriberNumber || '----';
-          const extName = ext?.displayName || ph.name;
+          const extNumber = ph.subscriberNumber.trim() || '----';
+          const isUnconfigured = !ph.subscriberNumber.trim() && !ph.ipAddress.trim() && !ph.serverIp.trim();
+          const extName = isUnconfigured ? 'KOSONG / BELUM DIINSTAL' : ext?.displayName || ph.name;
           const lcdKey = `${clockSecKey}|${powered ? 1 : 0}|${isRinging ? 1 : 0}|${ph.offHook ? 1 : 0}|${ph.dialBuffer}|${reg.registered ? 1 : 0}|${extNumber}|${extName}`;
           if (rig.phoneLcd.lastKey !== lcdKey) {
             rig.phoneLcd.lastKey = lcdKey;
             drawOpenStage15TLcd(rig.phoneLcd.ctx, rig.phoneLcd.canvas.width, rig.phoneLcd.canvas.height, {
-              timeStr,
-              dateStr,
+              timeStr: cachedTimeStr,
+              dateStr: cachedDateStr,
               extNumber,
               extName,
               powered,
@@ -641,14 +1122,11 @@ export const LabCanvas3D: React.FC = () => {
         if (rig.laptopScreen && powered) {
           const ls = rig.laptopScreen;
           if (ls.kind === 'wbm') {
-            const reachable =
-              isDevicePowered('pabx-dc', state.power) &&
-              !!findCablePath('pc-maint', 'pabx-dc', state.cables, state.power);
             const regPhones = state.phones.filter((p) => isPhoneRegistered(p, state).registered).length;
             const licensedIpUsers = state.extensions.filter((e) => e.ipUserLicensed).length;
             const sess = state.wbmSessionUser;
             const wbmKey = [
-              reachable ? 1 : 0,
+              reachableWbm ? 1 : 0,
               sess ? `${sess.username}:${sess.role}` : 'ANON',
               state.wbmActiveSection,
               state.extensions.length,
@@ -659,12 +1137,15 @@ export const LabCanvas3D: React.FC = () => {
               state.wbmAccounts.length,
               licensedIpUsers,
               state.licenseQuota.maxIpUserLicenses,
-              state.extensions.map((e) => `${e.callno}:${e.displayName}:${e.cos}`).join(','),
-            ].join('|');
-            if (ls.lastKey !== wbmKey) {
-              ls.lastKey = wbmKey;
+              state.extensions,
+            ].length; // check reference key below
+            const wbmRefKey = `${reachableWbm ? 1 : 0}|${sess ? `${sess.username}:${sess.role}` : 'ANON'}|${state.wbmActiveSection}|${regPhones}|${state.callGroups.length}|${state.sipTrunk.status}|${state.lastBackupTimestamp}|${state.wbmAccounts.length}|${licensedIpUsers}|${state.licenseQuota.maxIpUserLicenses}|${state.extensions === cachedExtensionsRef ? 'E' : state.extensions.length}|${wbmKey}`;
+            const wbmExtTag = `${state.extensions.map((e) => `${e.callno}:${e.displayName}:${e.cos}`).join(',')}`;
+            const fullWbmKey = `${wbmRefKey}|${wbmExtTag}`;
+            if (ls.lastKey !== fullWbmKey) {
+              ls.lastKey = fullWbmKey;
               drawLaptopWbmScreen(ls.ctx, ls.canvas.width, ls.canvas.height, {
-                reachable,
+                reachable: reachableWbm,
                 sessionUser: sess ? { username: sess.username, role: sess.role } : null,
                 activeSection: state.wbmActiveSection,
                 extensionsCount: state.extensions.length,
@@ -686,46 +1167,37 @@ export const LabCanvas3D: React.FC = () => {
               ls.texture.needsUpdate = true;
             }
           } else if (ls.kind === 'attendant') {
-            const connected =
-              isDevicePowered('pabx-dc', state.power) &&
-              !!findCablePath('pc-operator', 'pabx-dc', state.cables, state.power);
-            const attCalls = state.activeCalls.filter(
-              (c) => c.isAtAttendant || c.targetExtensions.includes('1100') || c.connectedExtension === '1100'
-            );
-            const incoming = attCalls
-              .filter((c) => c.status === 'ringing' || c.status === 'recall')
-              .map((c) => ({ callerNumber: c.callerNumber, target: c.targetExtensions[0] || '1100' }));
-            const activeOrHeld = attCalls.find(
-              (c) => c.status === 'connected' || c.status === 'held' || c.status === 'parked'
-            );
-            const blfRendered = state.blfTiles.map((b) => {
-              const match = state.activeCalls.find(
-                (c) =>
-                  c.callerNumber === b.extension ||
-                  c.connectedExtension === b.extension ||
-                  c.targetExtensions.includes(b.extension) ||
-                  c.consultTarget === b.extension
-              );
-              const status: 'ringing' | 'internal' | 'external' | 'idle' = !match
-                ? 'idle'
-                : match.status === 'ringing' || match.status === 'recall'
-                ? 'ringing'
-                : match.originRoute !== 'internal' || match.type === 'external-in' || match.type === 'external-out'
-                ? 'external'
-                : 'internal';
-              return { extension: b.extension, label: b.label, status };
-            });
-            const attKey = [
-              connected ? 1 : 0,
-              state.nightAnswerActive ? 1 : 0,
-              incoming.map((c) => `${c.callerNumber}>${c.target}`).join(','),
-              activeOrHeld ? `${activeOrHeld.callerNumber}:${activeOrHeld.connectedExtension}:${activeOrHeld.status}` : 'NONE',
-              blfRendered.map((b) => `${b.extension}:${b.label}:${b.status}`).join(','),
-            ].join('|');
+            const attKey = `${connectedAtt ? 1 : 0}|${state.nightAnswerActive ? 1 : 0}|${state.activeCalls.length}|${state.blfTiles.length}|${state.activeCalls.map((c) => `${c.id}:${c.status}:${c.connectedExtension}`).join(',')}|${state.blfTiles.map((b) => `${b.extension}:${b.label}`).join(',')}`;
             if (ls.lastKey !== attKey) {
               ls.lastKey = attKey;
+              const attCalls = state.activeCalls.filter(
+                (c) => c.isAtAttendant || c.targetExtensions.includes('1100') || c.connectedExtension === '1100'
+              );
+              const incoming = attCalls
+                .filter((c) => c.status === 'ringing' || c.status === 'recall')
+                .map((c) => ({ callerNumber: c.callerNumber, target: c.targetExtensions[0] || '1100' }));
+              const activeOrHeld = attCalls.find(
+                (c) => c.status === 'connected' || c.status === 'held' || c.status === 'parked'
+              );
+              const blfRendered = state.blfTiles.map((b) => {
+                const match = state.activeCalls.find(
+                  (c) =>
+                    c.callerNumber === b.extension ||
+                    c.connectedExtension === b.extension ||
+                    c.targetExtensions.includes(b.extension) ||
+                    c.consultTarget === b.extension
+                );
+                const status: 'ringing' | 'internal' | 'external' | 'idle' = !match
+                  ? 'idle'
+                  : match.status === 'ringing' || match.status === 'recall'
+                  ? 'ringing'
+                  : match.originRoute !== 'internal' || match.type === 'external-in' || match.type === 'external-out'
+                  ? 'external'
+                  : 'internal';
+                return { extension: b.extension, label: b.label, status };
+              });
               drawLaptopAttendantScreen(ls.ctx, ls.canvas.width, ls.canvas.height, {
-                connected,
+                connected: connectedAtt,
                 nightAnswerActive: state.nightAnswerActive,
                 incomingCalls: incoming,
                 activeCall: activeOrHeld
@@ -740,22 +1212,12 @@ export const LabCanvas3D: React.FC = () => {
               ls.texture.needsUpdate = true;
             }
           } else {
-            const connected =
-              isDevicePowered('pabx-dc', state.power) &&
-              !!findCablePath('pc-billing', 'pabx-dc', state.cables, state.power);
-            const totalCostIdr = state.cdrRecords.reduce((acc, r) => acc + r.costIdr, 0);
-            const billKey = [
-              connected ? 1 : 0,
-              state.billingLoggedIn ? 1 : 0,
-              state.billingActiveSection,
-              state.cdrRecords.length,
-              totalCostIdr,
-              state.cdrRecords[0]?.id || '',
-            ].join('|');
+            const billKey = `${connectedBill ? 1 : 0}|${state.billingLoggedIn ? 1 : 0}|${state.billingActiveSection}|${state.cdrRecords.length}|${state.cdrRecords[0]?.id || ''}`;
             if (ls.lastKey !== billKey) {
               ls.lastKey = billKey;
+              const totalCostIdr = state.cdrRecords.reduce((acc, r) => acc + r.costIdr, 0);
               drawLaptopBillingScreen(ls.ctx, ls.canvas.width, ls.canvas.height, {
-                connected,
+                connected: connectedBill,
                 loggedIn: state.billingLoggedIn,
                 activeSection: state.billingActiveSection,
                 totalCalls: state.cdrRecords.length,
@@ -775,39 +1237,80 @@ export const LabCanvas3D: React.FC = () => {
 
         if (rig.screenMat) {
           if (rig.phoneLcd) {
-            rig.screenMat.emissiveIntensity = powered ? (isRinging ? 1.0 : 0.88) : 0.0;
-            rig.screenMat.color.setHex(powered ? 0xffffff : 0x475045);
+            rig.screenMat.emissiveIntensity = powered ? (isRinging ? 0.56 : 0.44) : 0.0;
+            rig.screenMat.color.setHex(powered ? 0x889485 : 0x3b4239);
           } else {
-            rig.screenMat.emissiveIntensity = powered ? 0.95 : 0.0;
-            rig.screenMat.color.setHex(powered ? 0xffffff : 0x0b0e13);
+            rig.screenMat.emissiveIntensity = powered ? 0.68 : 0.0;
+            rig.screenMat.color.setHex(powered ? 0x1a1f28 : 0x0b0e13);
           }
         }
         if (rig.keyboardMat) {
-          rig.keyboardMat.emissiveIntensity = powered ? 0.85 : 0.0;
+          rig.keyboardMat.emissiveIntensity = powered ? 0.42 : 0.0;
         }
         rig.selectRing.visible = state.selectedDeviceId === rig.deviceId;
 
         if (rig.ringHalo) {
           rig.ringHalo.visible = isRinging;
           if (isRinging) {
-            const s = 1.0 + 0.16 * Math.sin(now * 0.015);
+            const s = 1.0 + 0.14 * Math.sin(now * 0.015);
             rig.ringHalo.scale.set(s, s, 1);
           }
         }
       });
 
+      // Animate Physical Depression, Spring-Back, Rocker Tilt & Hover/Press Glow on ALL Interactive 3D Controls
+      for (let i = 0; i < allInteractiveControls.length; i++) {
+        const ctrl = allInteractiveControls[i];
+        const pressed = ctrl.isDown || now < ctrl.pulseUntil;
+        const hovered = hoveredControl === ctrl;
+
+        if (ctrl.pressAxis === 'rotX') {
+          const devPowered = isDevicePowered(ctrl.deviceId, state.power);
+          const baseTilt = devPowered ? 0.26 : -0.26;
+          const pressNudge = pressed ? (devPowered ? -0.16 : 0.16) : 0;
+          ctrl.currentOffset = THREE.MathUtils.damp(ctrl.currentOffset, baseTilt + pressNudge, 24, dt);
+          ctrl.mesh.rotation.x = ctrl.restValue + ctrl.currentOffset;
+        } else {
+          let extraLift = 0;
+          if (ctrl.payload === 'hookswitch') {
+            const ph = phoneByDeviceId.get(ctrl.deviceId);
+            if (ph?.offHook) extraLift = 0.011;
+          }
+          const targetOffset = pressed ? ctrl.pressTravel : extraLift;
+          ctrl.currentOffset = THREE.MathUtils.damp(ctrl.currentOffset, targetOffset, 30, dt);
+          if (ctrl.pressAxis === 'y') {
+            ctrl.mesh.position.y = ctrl.restValue + ctrl.currentOffset;
+          } else {
+            ctrl.mesh.position.z = ctrl.restValue + ctrl.currentOffset;
+          }
+        }
+
+        if (ctrl.highlightMat) {
+          if (pressed) {
+            ctrl.highlightMat.emissive.setHex(0x38bdf8);
+            ctrl.highlightMat.emissiveIntensity = 0.42;
+          } else if (hovered) {
+            ctrl.highlightMat.emissive.setHex(0x38bdf8);
+            ctrl.highlightMat.emissiveIntensity = 0.2;
+          } else {
+            ctrl.highlightMat.emissive.setHex(ctrl.baseEmissiveHex);
+            ctrl.highlightMat.emissiveIntensity = ctrl.baseEmissiveIntensity;
+          }
+        }
+      }
+
       // Animate Signal Packets along active cables
       let poolIdx = 0;
       if (state.packetsEnabled) {
         const epochNow = Date.now();
-        // 1. User-triggered event pulses
-        for (const p of state.packetPulses) {
+        for (let i = 0; i < state.packetPulses.length; i++) {
+          const p = state.packetPulses[i];
           const age = epochNow - p.createdAt;
           if (age > p.durationMs) continue;
           const progress = (age % 1200) / 1200;
-          for (const cid of p.cableIds) {
+          for (let j = 0; j < p.cableIds.length; j++) {
             if (poolIdx >= packetPool.length) break;
-            const curve = cableCurves.get(cid);
+            const curve = cableCurves.get(p.cableIds[j]);
             if (!curve) continue;
             const orb = packetPool[poolIdx++];
             curve.getPointAt(progress, _vec3B);
@@ -816,62 +1319,130 @@ export const LabCanvas3D: React.FC = () => {
             orb.visible = true;
           }
         }
-        // 2. Live ambient call traffic on active calls
         if (state.activeCalls.length > 0 && poolIdx < packetPool.length) {
-          const callT = ((now * 0.00085) % 1);
+          const callT = (now * 0.00085) % 1;
           const colorHex = state.activeCalls.some((c) => c.type === 'group')
             ? '#facc15'
             : state.activeCalls.some((c) => c.originRoute !== 'internal')
             ? '#f97316'
             : '#10b981';
-          state.cables.slice(0, 6).forEach((c) => {
-            if (poolIdx >= packetPool.length) return;
-            const curve = cableCurves.get(c.id);
-            if (!curve) return;
+          const maxAmbient = Math.min(6, state.cables.length);
+          for (let i = 0; i < maxAmbient; i++) {
+            if (poolIdx >= packetPool.length) break;
+            const curve = cableCurves.get(state.cables[i].id);
+            if (!curve) continue;
             const orb = packetPool[poolIdx++];
             curve.getPointAt(callT, _vec3B);
             orb.position.copy(_vec3B);
             (orb.material as THREE.MeshBasicMaterial).color.set(colorHex);
             orb.visible = true;
-          });
+          }
         }
       }
-      for (let i = poolIdx; i < packetPool.length; i++) {
+      for (let i = poolIdx; i < prevPoolCount; i++) {
         packetPool[i].visible = false;
+      }
+      prevPoolCount = poolIdx;
+
+      if (shadowDirty && !isSoftwareGl) {
+        renderer.shadowMap.needsUpdate = true;
+        shadowDirty = false;
+      }
+
+      if (floorPulseActive) {
+        const pulseElapsed = (now - floorPulseStart) / 550;
+        if (pulseElapsed >= 1) {
+          floorPulseActive = false;
+          floorPulseRing.visible = false;
+        } else {
+          const s = 1 + pulseElapsed * 2.1;
+          floorPulseRing.scale.set(s, s, 1);
+          floorPulseMat.opacity = 0.85 * (1 - pulseElapsed);
+        }
       }
 
       renderer.render(scene, camera);
 
-      // Update projected 3D labels ~12fps for smooth, low-CPU DOM sync
-      if (state.show3dLabels && now - lastLabelSync > 85) {
-        lastLabelSync = now;
+      // Zero-Re-Render Direct DOM Label Positioning at Native Refresh Rate
+      if (state.show3dLabels) {
         const w = container?.clientWidth || 1;
         const h = container?.clientHeight || 1;
-        const nextLabels: ProjectedLabel[] = [];
-        HARDWARE_DEVICES.forEach((dev) => {
+        let metaSig = '';
+        let metaChanged = false;
+
+        for (let i = 0; i < HARDWARE_DEVICES.length; i++) {
+          const dev = HARDWARE_DEVICES[i];
           const rig = rigs.get(dev.id);
-          if (!rig) return;
+          if (!rig) continue;
           _vec3A.copy(rig.group.position).add(rig.labelOffset);
           _vec3A.project(camera);
           const inFront = _vec3A.z < 1 && _vec3A.z > -1;
           const sx = ((_vec3A.x + 1) / 2) * w;
           const sy = ((-_vec3A.y + 1) / 2) * h;
-          const ph = state.phones.find((p) => p.deviceId === dev.id);
+          const vis = inFront && sx > 20 && sx < w - 20 && sy > 20 && sy < h - 20;
+
+          const btn = labelBtnRefs.current[dev.id];
+          if (btn) {
+            btn.style.display = vis ? '' : 'none';
+            if (vis) {
+              btn.style.transform = `translate3d(${Math.round(sx)}px, ${Math.round(sy)}px, 0) translate(-50%, -100%)`;
+            }
+          }
+
+          const ph = phoneByDeviceId.get(dev.id);
           const reg = ph ? isPhoneRegistered(ph, state).registered : undefined;
           const isRinging = !!(ph && ringingExts.has(ph.subscriberNumber));
-          nextLabels.push({
-            id: dev.id,
-            shortName: dev.shortName,
-            x: sx,
-            y: sy,
-            visible: inFront && sx > 20 && sx < w - 20 && sy > 20 && sy < h - 20,
-            powered: isDevicePowered(dev.id, state.power),
-            selected: state.selectedDeviceId === dev.id,
-            ringing: isRinging,
-            registered: reg,
-          });
-        });
-        setLabels(nextLabels);
+          const powered = isDevicePowered(dev.id, state.power);
+          const selected = state.selectedDeviceId === dev.id;
+          const extNumLabel = ph?.subscriberNumber.trim() || '';
+          const extDispLabel = extNumLabel ? extByCallno.get(extNumLabel)?.displayName || '' : '';
+          metaSig += `${dev.id}:${powered ? 1 : 0}:${selected ? 1 : 0}:${isRinging ? 1 : 0}:${reg === undefined ? 2 : reg ? 1 : 0}:${extNumLabel}:${extDispLabel};`;
+        }
+
+        if (metaSig !== lastLabelMetaSig) {
+          lastLabelMetaSig = metaSig;
+          metaChanged = true;
+        }
+
+        if (metaChanged) {
+          const nextLabels: ProjectedLabel[] = [];
+          for (let i = 0; i < HARDWARE_DEVICES.length; i++) {
+            const dev = HARDWARE_DEVICES[i];
+            const rig = rigs.get(dev.id);
+            if (!rig) continue;
+            _vec3A.copy(rig.group.position).add(rig.labelOffset);
+            _vec3A.project(camera);
+            const inFront = _vec3A.z < 1 && _vec3A.z > -1;
+            const sx = ((_vec3A.x + 1) / 2) * w;
+            const sy = ((-_vec3A.y + 1) / 2) * h;
+            const ph = phoneByDeviceId.get(dev.id);
+            const reg = ph ? isPhoneRegistered(ph, state).registered : undefined;
+            const isRinging = !!(ph && ringingExts.has(ph.subscriberNumber));
+            let labelShort = dev.shortName;
+            if (ph && dev.id.startsWith('phone-new-')) {
+              const slotIdx = dev.id.replace('phone-new-', '');
+              const sub = ph.subscriberNumber.trim();
+              if (sub) {
+                const matchedExt = extByCallno.get(sub);
+                labelShort = `${matchedExt?.displayName || `Slot Baru #${slotIdx}`} (${sub})`;
+              } else {
+                labelShort = `Slot Baru #${slotIdx} (Kosong)`;
+              }
+            }
+            nextLabels.push({
+              id: dev.id,
+              shortName: labelShort,
+              x: sx,
+              y: sy,
+              visible: inFront && sx > 20 && sx < w - 20 && sy > 20 && sy < h - 20,
+              powered: isDevicePowered(dev.id, state.power),
+              selected: state.selectedDeviceId === dev.id,
+              ringing: isRinging,
+              registered: reg,
+            });
+          }
+          setLabels(nextLabels);
+        }
       }
 
       if (isSoftwareGl) afterDraw(tick);
@@ -883,6 +1454,9 @@ export const LabCanvas3D: React.FC = () => {
     return () => {
       disposed = true;
       focusDeviceRef.current = null;
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
       resizeObserver.disconnect();
@@ -892,6 +1466,12 @@ export const LabCanvas3D: React.FC = () => {
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       liveHandsetCord.geometry.dispose();
       (liveHandsetCord.material as THREE.Material).dispose();
+      reticleOuter.geometry.dispose();
+      reticleOuterMat.dispose();
+      reticleInner.geometry.dispose();
+      reticleInnerMat.dispose();
+      floorPulseRing.geometry.dispose();
+      floorPulseMat.dispose();
       controls.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
@@ -923,11 +1503,18 @@ export const LabCanvas3D: React.FC = () => {
         </div>
       )}
 
+      {/* Live Interactive 3D Button Hover / Press Feedback Badge */}
+      {(actionToast || hoveredControlTip) && (
+        <div className="pointer-events-none absolute bottom-14 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md border border-sky-500/45 bg-slate-900/95 px-3 py-1 text-xs font-medium text-sky-200 shadow-lg">
+          {actionToast || `${hoveredControlTip} · Klik untuk tekan`}
+        </div>
+      )}
+
       {/* Quick Handset Lift/Lower Action for Selected or Off-Hook OpenStage 15 T Phone */}
       {hudPhone && (
         <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-slate-700 bg-slate-900/95 px-3 py-1.5 shadow-lg">
           <span className="font-mono text-xs font-semibold text-slate-200">
-            Ext {hudPhone.subscriberNumber}
+            {hudPhone.subscriberNumber.trim() ? `Ext ${hudPhone.subscriberNumber}` : hudPhone.name}
           </span>
           <button
             type="button"
@@ -943,41 +1530,42 @@ export const LabCanvas3D: React.FC = () => {
         </div>
       )}
 
-      {/* Projected 3D Labels (solid rgba surface, no backdrop-filter over WebGL) */}
+      {/* Projected 3D Labels (solid rgba surface, direct DOM transform for zero-churn 60+ fps) */}
       {show3dLabels && (
         <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-          {labels.map(
-            (lbl) =>
-              lbl.visible && (
-                <button
-                  key={lbl.id}
-                  type="button"
-                  onClick={() => {
-                    selectDevice(lbl.id, true);
-                    focusDeviceRef.current?.(lbl.id);
-                  }}
-                  style={{
-                    transform: `translate3d(${Math.round(lbl.x)}px, ${Math.round(lbl.y)}px, 0) translate(-50%, -100%)`,
-                  }}
-                  className={`pointer-events-auto absolute top-0 left-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
-                    lbl.ringing
-                      ? 'border-amber-400 bg-amber-950/95 text-amber-200'
-                      : lbl.selected
-                      ? 'border-sky-400 bg-sky-950/95 text-sky-100'
-                      : lbl.powered
-                      ? 'border-slate-700 bg-slate-900/90 text-slate-200 hover:border-sky-500'
-                      : 'border-rose-900/70 bg-slate-950/90 text-slate-500'
-                  }`}
-                >
-                  <span>{lbl.shortName}</span>
-                  {lbl.ringing && <span className="ml-1 text-amber-300">· RING</span>}
-                  {!lbl.powered && <span className="ml-1 text-rose-400">· OFF</span>}
-                  {lbl.powered && lbl.registered === false && (
-                    <span className="ml-1 text-amber-400">· UNREG</span>
-                  )}
-                </button>
-              )
-          )}
+          {labels.map((lbl) => (
+            <button
+              key={lbl.id}
+              ref={(el) => {
+                labelBtnRefs.current[lbl.id] = el;
+              }}
+              type="button"
+              onClick={() => {
+                selectDevice(lbl.id, true);
+                focusDeviceRef.current?.(lbl.id);
+              }}
+              style={{
+                display: lbl.visible ? undefined : 'none',
+                transform: `translate3d(${Math.round(lbl.x)}px, ${Math.round(lbl.y)}px, 0) translate(-50%, -100%)`,
+              }}
+              className={`pointer-events-auto absolute top-0 left-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+                lbl.ringing
+                  ? 'border-amber-400 bg-amber-950/95 text-amber-200'
+                  : lbl.selected
+                  ? 'border-sky-400 bg-sky-950/95 text-sky-100'
+                  : lbl.powered
+                  ? 'border-slate-700 bg-slate-900/90 text-slate-200 hover:border-sky-500'
+                  : 'border-rose-900/70 bg-slate-950/90 text-slate-500'
+              }`}
+            >
+              <span>{lbl.shortName}</span>
+              {lbl.ringing && <span className="ml-1 text-amber-300">· RING</span>}
+              {!lbl.powered && <span className="ml-1 text-rose-400">· OFF</span>}
+              {lbl.powered && lbl.registered === false && (
+                <span className="ml-1 text-amber-400">· UNREG</span>
+              )}
+            </button>
+          ))}
         </div>
       )}
     </div>

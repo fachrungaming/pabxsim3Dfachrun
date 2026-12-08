@@ -81,6 +81,12 @@ export interface LabTelemetryFlags {
   testedAdvancedTelephony: boolean;
 }
 
+export type SopSimulationPhase =
+  | 'wbm-extension'
+  | 'phone-endpoint'
+  | 'call-group-pickup'
+  | 'other-features';
+
 interface PbxStoreState {
   // Global UI & Lab Settings
   language: Language;
@@ -99,6 +105,9 @@ interface PbxStoreState {
   tourStep: number;
   showInfoModal: boolean;
   showReportModal: boolean;
+  sopSimulationOpen: boolean;
+  sopSimulationSlotId: string;
+  sopSimulationPhase: SopSimulationPhase;
 
   // Hardware Power & Cabling
   power: Record<PowerGroupId, boolean>;
@@ -178,6 +187,9 @@ interface PbxStoreState {
   endTour: () => void;
   setShowInfoModal: (open: boolean) => void;
   setShowReportModal: (open: boolean) => void;
+  openSopSimulation: (slotId?: string, phase?: SopSimulationPhase) => void;
+  setSopSimulationPhase: (phase: SopSimulationPhase) => void;
+  closeSopSimulation: () => void;
 
   // Power & Cabling Actions
   togglePower: (group: PowerGroupId) => void;
@@ -361,18 +373,30 @@ export function isPhoneRegistered(
     return { registered: true, reason: 'UP0/Analog Ready' };
   }
 
+  const isCompletelyEmpty =
+    !phone.subscriberNumber.trim() &&
+    !phone.terminalNumber.trim() &&
+    !phone.ipAddress.trim() &&
+    !phone.serverIp.trim();
+  if (isCompletelyEmpty) {
+    return { registered: false, reason: 'Status Kosong (Belum Diinstal)' };
+  }
+
   const path = findCablePath(phone.deviceId, 'pabx-dc', state.cables, state.power);
-  if (!path) return { registered: false, reason: 'No Network Link' };
+  if (!path) return { registered: false, reason: 'Belum Terhubung Kabel UTP' };
   if (phone.serverIp.trim() !== '172.16.10.10') {
-    return { registered: false, reason: 'Wrong Server IP' };
+    return { registered: false, reason: 'Server IP Belum 172.16.10.10' };
   }
   const validIp = /^172\.16\.(40|20)\.\d{1,3}$/.test(phone.ipAddress.trim());
   if (!validIp) {
-    return { registered: false, reason: 'Invalid Static IP' };
+    return { registered: false, reason: 'IP Statis Belum Diatur' };
+  }
+  if (!phone.subscriberNumber.trim()) {
+    return { registered: false, reason: 'Subscriber No Kosong' };
   }
   const ext = state.extensions.find((e) => e.callno === phone.subscriberNumber.trim());
   if (!ext || ext.type === 'No Port') {
-    return { registered: false, reason: 'Unassigned Ext' };
+    return { registered: false, reason: 'Ekstensi Belum Terdaftar di WBM' };
   }
   return { registered: true, reason: 'Registered' };
 }
@@ -509,11 +533,11 @@ const INITIAL_COS_SYSTEM: CosSystemConfig = {
 
 const INITIAL_FORWARDINGS: CallForwardingRule[] = [
   {
-    id: 'cf-1407',
-    extension: '1407',
+    id: 'cf-2222',
+    extension: '2222',
     enabled: false,
-    onBusyTarget: '1201',
-    onTimeoutTarget: '1201',
+    onBusyTarget: '1111',
+    onTimeoutTarget: '1111',
     timeoutSec: 6,
   },
 ];
@@ -521,17 +545,17 @@ const INITIAL_FORWARDINGS: CallForwardingRule[] = [
 const INITIAL_TEAMS: TeamConfig[] = [
   {
     id: 'team-ops',
-    name: 'Terminal Operations Team',
-    mainStation: '1201',
-    members: ['1407', '8100'],
+    name: 'Bandara Operations Team',
+    mainStation: '1111',
+    members: ['2222', '3333'],
     enabled: false,
   },
 ];
 
 const INITIAL_MOBILE_RULES: MobileIntegrationRule[] = [
   {
-    id: 'mob-1201',
-    extension: '1201',
+    id: 'mob-1111',
+    extension: '1111',
     mobileNumber: '+628114400123',
     enabled: false,
     oneNumberActive: true,
@@ -541,8 +565,8 @@ const INITIAL_MOBILE_RULES: MobileIntegrationRule[] = [
 const INITIAL_EXEC_SEC: ExecSecretaryRule[] = [
   {
     id: 'es-1',
-    executiveExt: '1301',
-    secretaryExts: ['1407'],
+    executiveExt: '4444',
+    secretaryExts: ['2222'],
     screeningEnabled: false,
   },
 ];
@@ -553,9 +577,9 @@ const INITIAL_UCD_QUEUES: UcdQueueConfig[] = [
     number: '2000',
     name: 'Airport Service Center UCD',
     agents: [
-      { ext: '1201', loggedIn: true },
-      { ext: '1407', loggedIn: true },
-      { ext: '8100', loggedIn: false },
+      { ext: '1111', loggedIn: true },
+      { ext: '2222', loggedIn: true },
+      { ext: '3333', loggedIn: false },
     ],
     musicOnHold: true,
     roundRobinIndex: 0,
@@ -576,11 +600,11 @@ const INITIAL_UC_SMART: UcSmartConfig = {
   messages: [
     {
       id: 'vm-seed-1',
-      forExt: '1201',
+      forExt: '1111',
       fromNumber: '+62411554900',
       timestamp: '2026-12-07 09:12:04',
       durationSec: 18,
-      note: 'Permintaan koordinasi gate keberangkatan terminal existing.',
+      note: 'Permintaan koordinasi unit Elban dan kesiapan perangkat terminal.',
     },
   ],
 };
@@ -596,8 +620,8 @@ const INITIAL_CLOUD_SERVICES: CloudServicesConfig = {
 };
 
 const INITIAL_LICENSE_QUOTA: LicenseQuotaState = {
-  maxIpUserLicenses: 8,
-  maxUcSmartLicenses: 10,
+  maxIpUserLicenses: 14,
+  maxUcSmartLicenses: 16,
   lockingId: 'OSB-UPG-88412',
   macId: '00:1A:E8:4B:19:55',
   lacKey: '411-X8-SHIAM-V11',
@@ -620,6 +644,9 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
   tourStep: 0,
   showInfoModal: false,
   showReportModal: false,
+  sopSimulationOpen: false,
+  sopSimulationSlotId: 'phone-new-1',
+  sopSimulationPhase: 'wbm-extension',
 
   power: { ...DEFAULT_POWER },
   cables: STANDARD_SLD_CABLES.map((c) => ({ ...c })),
@@ -730,6 +757,18 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
   endTour: () => set({ tourActive: false, tourStep: 0 }),
   setShowInfoModal: (showInfoModal) => set({ showInfoModal }),
   setShowReportModal: (showReportModal) => set({ showReportModal }),
+  openSopSimulation: (slotId, phase) =>
+    set((s) => {
+      const targetSlot = slotId || s.sopSimulationSlotId || 'phone-new-1';
+      return {
+        sopSimulationOpen: true,
+        sopSimulationSlotId: targetSlot,
+        sopSimulationPhase: phase || 'wbm-extension',
+        selectedPhoneId: targetSlot,
+      };
+    }),
+  setSopSimulationPhase: (sopSimulationPhase) => set({ sopSimulationPhase }),
+  closeSopSimulation: () => set({ sopSimulationOpen: false }),
 
   // === Power & Cabling ===
   togglePower: (group) => {
@@ -1577,15 +1616,15 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
   injectMaintenanceFault: (fault) => {
     if (fault === 'license') {
       set((s) => ({
-        extensions: s.extensions.map((e) => (e.callno === '1201' ? { ...e, ipUserLicensed: false } : e)),
-        activeFaultLabel: 'SOP Gangguan #1: IP User License Ext 1201 Dicabut (Tidak bisa panggilan keluar)',
-        lastCallNotice: 'Simulasi Gangguan SOP 03/2024: License IP User Ext 1201 dinonaktifkan! Cek WBM -> License Management -> IP User.',
+        extensions: s.extensions.map((e) => (e.callno === '1111' ? { ...e, ipUserLicensed: false } : e)),
+        activeFaultLabel: 'SOP Gangguan #1: IP User License Ext 1111 (Elban) Dicabut (Tidak bisa panggilan keluar)',
+        lastCallNotice: 'Simulasi Gangguan SOP 03/2024: License IP User Ext 1111 dinonaktifkan! Cek WBM -> License Management -> IP User.',
       }));
     } else if (fault === 'cos') {
       set((s) => ({
-        extensions: s.extensions.map((e) => (e.callno === '1201' ? { ...e, cos: 'Internal' } : e)),
-        activeFaultLabel: 'SOP Gangguan #2: COS Ext 1201 Terkunci ke Internal (Gagal Outgoing)',
-        lastCallNotice: 'Simulasi Gangguan SOP 03/2024: COS Ext 1201 diubah ke Internal! Cek WBM -> Setup -> IP Telephones.',
+        extensions: s.extensions.map((e) => (e.callno === '1111' ? { ...e, cos: 'Internal' } : e)),
+        activeFaultLabel: 'SOP Gangguan #2: COS Ext 1111 (Elban) Terkunci ke Internal (Gagal Outgoing)',
+        lastCallNotice: 'Simulasi Gangguan SOP 03/2024: COS Ext 1111 diubah ke Internal! Cek WBM -> Setup -> IP Telephones.',
       }));
     } else if (fault === 'sip-cable') {
       set((s) => ({
@@ -2688,9 +2727,9 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
         id: `call-${Date.now()}`,
         callerNumber: effectiveCaller,
         callerName: 'PSTN Analog Caller',
-        calleeNumber: '1601',
-        calleeName: 'Pos Analog UP0',
-        targetExtensions: ['1601'],
+        calleeNumber: '6666',
+        calleeName: 'AMC',
+        targetExtensions: ['6666'],
         type: 'analog-in',
         status: 'ringing',
         startedAt: Date.now(),
@@ -2704,12 +2743,12 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
         callerNumber: effectiveCaller,
         dialedNumber,
         outcome: 'Ringing',
-        steps: [...steps, 'Pesawat Analog / UP0 (Ext 1601) berdering.'],
+        steps: [...steps, 'Pesawat UP0/Analog AMC (Ext 6666) berdering.'],
       };
       set((prev) => ({
         activeCalls: [...prev.activeCalls, call],
         trunkTraces: [trace, ...prev.trunkTraces.slice(0, 14)],
-        lastCallNotice: `Panggilan Analog Trunk (${dialedNumber}) masuk ke Ext 1601.`,
+        lastCallNotice: `Panggilan Analog Trunk (${dialedNumber}) masuk ke Ext 6666 (AMC).`,
       }));
       return trace;
     }
@@ -2910,7 +2949,7 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
       checks.push(
         { id: 'm3-ext', labelId: 'Ekstensi System Client & SIP Client terdaftar di WBM', labelEn: 'System Client & SIP Client extensions configured', passed: hasSysAndSip, detail: `${s.extensions.length} ekstensi` },
         { id: 'm3-adm', labelId: 'Membuka menu Admin IP Phone (kombinasi 1+0+3 & password fachrunhdyt)', labelEn: 'Unlocked IP Phone Admin menu (1+0+3 & password fachrunhdyt)', passed: s.telemetry.unlockedPhoneAdminMenu, detail: s.telemetry.unlockedPhoneAdminMenu ? 'Menu Admin terbuka' : 'Gunakan tombol 1+0+3 di Tab IP Phone' },
-        { id: 'm3-reg', labelId: 'Minimal 4 pesawat IP Phone berstatus Registered ke 172.16.10.10', labelEn: 'At least 4 IP Phones Registered to 172.16.10.10', passed: registeredCount >= 4, detail: `${registeredCount}/6 Registered` },
+        { id: 'm3-reg', labelId: 'Minimal 4 pesawat IP Phone berstatus Registered ke 172.16.10.10', labelEn: 'At least 4 IP Phones Registered to 172.16.10.10', passed: registeredCount >= 4, detail: `${registeredCount}/${s.phones.length} Registered` },
         { id: 'm3-call', labelId: 'Berhasil melakukan & mengangkat panggilan antar ekstensi', labelEn: 'Completed internal extension-to-extension call', passed: s.telemetry.completedInternalCall, detail: s.telemetry.completedInternalCall ? 'Panggilan sukses' : 'Lakukan & angkat panggilan di Tab IP Phone' }
       );
     } else if (moduleId === 4) {
@@ -3038,18 +3077,18 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
     } else if (moduleId === 4) {
       set((s) => ({
         callGroups: s.callGroups.map((g) =>
-          g.number === '1000' ? { ...g, members: ['1201', '1407', '8100', '1301'], type: 'Group' } : g
+          g.number === '1000' ? { ...g, members: ['1111', '2222', '3333', '4444'], type: 'Group' } : g
         ),
         telemetry: { ...s.telemetry, testedCallGroupCall: true },
-        lastCallNotice: 'Solusi Modul 04 diterapkan: Call Group 1000 diatur dengan 4 anggota (1201, 1407, 8100, 1301).',
+        lastCallNotice: 'Solusi Modul 04 diterapkan: Call Group 1000 diatur dengan 4 anggota (1111, 2222, 3333, 4444).',
       }));
     } else if (moduleId === 5) {
       set((s) => ({
         pickupGroups: s.pickupGroups.map((pg, idx) =>
-          idx === 0 ? { ...pg, members: ['1201', '1407', '8100'] } : pg
+          idx === 0 ? { ...pg, members: ['1111', '2222', '3333'] } : pg
         ),
         extensions: s.extensions.map((e) =>
-          e.callno === '1407'
+          e.callno === '2222'
             ? {
                 ...e,
                 keyProgramming: [
@@ -3060,7 +3099,7 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
             : e
         ),
         telemetry: { ...s.telemetry, completedCallPickup: true },
-        lastCallNotice: 'Solusi Modul 05 diterapkan: Key 1 pada Ext 1407 diprogram ke Pickup - group & diverifikasi.',
+        lastCallNotice: 'Solusi Modul 05 diterapkan: Key 1 pada Ext 2222 (Informasi) diprogram ke Pickup - group & diverifikasi.',
       }));
     } else if (moduleId === 6) {
       set((s) => ({
@@ -3108,7 +3147,7 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
         extensions: s.extensions.map((e) => ({
           ...e,
           ipUserLicensed: true,
-          cos: e.callno === '1201' ? 'International' : e.cos,
+          cos: e.callno === '1111' ? 'International' : e.cos,
         })),
         sipTrunk: { ...s.sipTrunk, status: 'Registered', restartingSecondsLeft: 0 },
         activeFaultLabel: null,

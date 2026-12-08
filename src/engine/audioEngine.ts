@@ -172,6 +172,26 @@ class TelephonyAudioEngine {
       osc.stop(ctx.currentTime + i * 0.08 + 0.24);
     });
   }
+
+  public playMechanicalClick(heavy = false) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = heavy ? 'triangle' : 'square';
+    const startFreq = heavy ? 240 : 1250;
+    const endFreq = heavy ? 75 : 340;
+    const dur = heavy ? 0.055 : 0.028;
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+    gain.gain.setValueAtTime(heavy ? 0.12 : 0.055, now);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.005);
+  }
 }
 
 export const audioEngine = new TelephonyAudioEngine();
