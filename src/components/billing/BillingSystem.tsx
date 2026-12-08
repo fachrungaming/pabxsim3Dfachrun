@@ -29,7 +29,12 @@ export const BillingSystem: React.FC = () => {
   const [pass, setPass] = useState('fachrunhdyt');
   const [authErr, setAuthErr] = useState('');
 
-  const [section, setSection] = useState<BillingSection>('personal-summary');
+  const setBillingActiveSection = usePbxStore((s) => s.setBillingActiveSection);
+  const [section, setSectionState] = useState<BillingSection>('personal-summary');
+  const setSection = (sec: BillingSection) => {
+    setSectionState(sec);
+    setBillingActiveSection(sec);
+  };
   const [fromDate, setFromDate] = useState('2026-01-01');
   const [toDate, setToDate] = useState('2026-12-31');
   const [extFilter, setExtFilter] = useState('');

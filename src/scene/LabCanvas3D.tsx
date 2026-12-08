@@ -3,13 +3,16 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CABLE_COLOR_HEX, HARDWARE_DEVICES } from '../data/hardwareCatalog';
-import { isDevicePowered, isPhoneRegistered, usePbxStore } from '../store/usePbxStore';
+import { findCablePath, isDevicePowered, isPhoneRegistered, usePbxStore } from '../store/usePbxStore';
 import type { CameraPresetId } from '../types/pbx';
 import {
   buildFirstPersonLeftEarHandset,
   buildHardwareDeviceRig,
   buildLabRoomEnvironment,
   createDynamicCoiledCordMesh,
+  drawLaptopAttendantScreen,
+  drawLaptopBillingScreen,
+  drawLaptopWbmScreen,
   drawOpenStage15TLcd,
   updateDynamicCoiledCordMesh,
   type DeviceMeshRig,
@@ -631,6 +634,142 @@ export const LabCanvas3D: React.FC = () => {
               dialBuffer: ph.dialBuffer,
             });
             rig.phoneLcd.texture.needsUpdate = true;
+          }
+        }
+
+        // Live Synchronized 3D Laptop Displays (mirrors right-hand WBM, Attendant, and Billing panels 1:1)
+        if (rig.laptopScreen && powered) {
+          const ls = rig.laptopScreen;
+          if (ls.kind === 'wbm') {
+            const reachable =
+              isDevicePowered('pabx-dc', state.power) &&
+              !!findCablePath('pc-maint', 'pabx-dc', state.cables, state.power);
+            const regPhones = state.phones.filter((p) => isPhoneRegistered(p, state).registered).length;
+            const licensedIpUsers = state.extensions.filter((e) => e.ipUserLicensed).length;
+            const sess = state.wbmSessionUser;
+            const wbmKey = [
+              reachable ? 1 : 0,
+              sess ? `${sess.username}:${sess.role}` : 'ANON',
+              state.wbmActiveSection,
+              state.extensions.length,
+              regPhones,
+              state.callGroups.length,
+              state.sipTrunk.status,
+              state.lastBackupTimestamp,
+              state.wbmAccounts.length,
+              licensedIpUsers,
+              state.licenseQuota.maxIpUserLicenses,
+              state.extensions.map((e) => `${e.callno}:${e.displayName}:${e.cos}`).join(','),
+            ].join('|');
+            if (ls.lastKey !== wbmKey) {
+              ls.lastKey = wbmKey;
+              drawLaptopWbmScreen(ls.ctx, ls.canvas.width, ls.canvas.height, {
+                reachable,
+                sessionUser: sess ? { username: sess.username, role: sess.role } : null,
+                activeSection: state.wbmActiveSection,
+                extensionsCount: state.extensions.length,
+                registeredPhones: regPhones,
+                totalPhones: state.phones.length,
+                callGroupsCount: state.callGroups.length,
+                sipStatus: state.sipTrunk.status,
+                lastBackup: state.lastBackupTimestamp,
+                accounts: state.wbmAccounts.map((a) => ({ username: a.username, role: a.role })),
+                extensions: state.extensions.map((e) => ({
+                  callno: e.callno,
+                  displayName: e.displayName,
+                  type: e.type,
+                  cos: e.cos,
+                })),
+                licenseUsed: licensedIpUsers,
+                licenseTotal: state.licenseQuota.maxIpUserLicenses,
+              });
+              ls.texture.needsUpdate = true;
+            }
+          } else if (ls.kind === 'attendant') {
+            const connected =
+              isDevicePowered('pabx-dc', state.power) &&
+              !!findCablePath('pc-operator', 'pabx-dc', state.cables, state.power);
+            const attCalls = state.activeCalls.filter(
+              (c) => c.isAtAttendant || c.targetExtensions.includes('1100') || c.connectedExtension === '1100'
+            );
+            const incoming = attCalls
+              .filter((c) => c.status === 'ringing' || c.status === 'recall')
+              .map((c) => ({ callerNumber: c.callerNumber, target: c.targetExtensions[0] || '1100' }));
+            const activeOrHeld = attCalls.find(
+              (c) => c.status === 'connected' || c.status === 'held' || c.status === 'parked'
+            );
+            const blfRendered = state.blfTiles.map((b) => {
+              const match = state.activeCalls.find(
+                (c) =>
+                  c.callerNumber === b.extension ||
+                  c.connectedExtension === b.extension ||
+                  c.targetExtensions.includes(b.extension) ||
+                  c.consultTarget === b.extension
+              );
+              const status: 'ringing' | 'internal' | 'external' | 'idle' = !match
+                ? 'idle'
+                : match.status === 'ringing' || match.status === 'recall'
+                ? 'ringing'
+                : match.originRoute !== 'internal' || match.type === 'external-in' || match.type === 'external-out'
+                ? 'external'
+                : 'internal';
+              return { extension: b.extension, label: b.label, status };
+            });
+            const attKey = [
+              connected ? 1 : 0,
+              state.nightAnswerActive ? 1 : 0,
+              incoming.map((c) => `${c.callerNumber}>${c.target}`).join(','),
+              activeOrHeld ? `${activeOrHeld.callerNumber}:${activeOrHeld.connectedExtension}:${activeOrHeld.status}` : 'NONE',
+              blfRendered.map((b) => `${b.extension}:${b.label}:${b.status}`).join(','),
+            ].join('|');
+            if (ls.lastKey !== attKey) {
+              ls.lastKey = attKey;
+              drawLaptopAttendantScreen(ls.ctx, ls.canvas.width, ls.canvas.height, {
+                connected,
+                nightAnswerActive: state.nightAnswerActive,
+                incomingCalls: incoming,
+                activeCall: activeOrHeld
+                  ? {
+                      callerNumber: activeOrHeld.callerNumber,
+                      callee: activeOrHeld.connectedExtension || activeOrHeld.targetExtensions[0] || '1100',
+                      status: activeOrHeld.status,
+                    }
+                  : null,
+                blfTiles: blfRendered,
+              });
+              ls.texture.needsUpdate = true;
+            }
+          } else {
+            const connected =
+              isDevicePowered('pabx-dc', state.power) &&
+              !!findCablePath('pc-billing', 'pabx-dc', state.cables, state.power);
+            const totalCostIdr = state.cdrRecords.reduce((acc, r) => acc + r.costIdr, 0);
+            const billKey = [
+              connected ? 1 : 0,
+              state.billingLoggedIn ? 1 : 0,
+              state.billingActiveSection,
+              state.cdrRecords.length,
+              totalCostIdr,
+              state.cdrRecords[0]?.id || '',
+            ].join('|');
+            if (ls.lastKey !== billKey) {
+              ls.lastKey = billKey;
+              drawLaptopBillingScreen(ls.ctx, ls.canvas.width, ls.canvas.height, {
+                connected,
+                loggedIn: state.billingLoggedIn,
+                activeSection: state.billingActiveSection,
+                totalCalls: state.cdrRecords.length,
+                totalCostIdr,
+                recentCdrs: state.cdrRecords.slice(0, 7).map((r) => ({
+                  time: r.timestamp.split(' ')[1] || r.timestamp,
+                  caller: r.caller,
+                  callee: r.callee,
+                  durSec: r.durationSec,
+                  costIdr: r.costIdr,
+                })),
+              });
+              ls.texture.needsUpdate = true;
+            }
           }
         }
 

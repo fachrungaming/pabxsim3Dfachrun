@@ -8,6 +8,14 @@ export interface PhoneLcdSurface {
   lastKey: string;
 }
 
+export interface LaptopScreenSurface {
+  kind: 'wbm' | 'attendant' | 'billing';
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  texture: THREE.CanvasTexture;
+  lastKey: string;
+}
+
 export interface DeviceMeshRig {
   deviceId: string;
   group: THREE.Group;
@@ -16,6 +24,7 @@ export interface DeviceMeshRig {
   activityLeds: THREE.MeshStandardMaterial[];
   screenMat?: THREE.MeshStandardMaterial;
   screenOnTexture?: THREE.CanvasTexture;
+  laptopScreen?: LaptopScreenSurface;
   phoneLcd?: PhoneLcdSurface;
   handsetMesh?: THREE.Mesh;
   restingCoilMesh?: THREE.Mesh;
@@ -72,207 +81,727 @@ export function createFloorTexture(maxAniso: number): THREE.CanvasTexture {
   return tex;
 }
 
-function createMonitorScreenTexture(kind: 'wbm' | 'attendant' | 'billing', maxAniso: number): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 320;
-  const ctx = canvas.getContext('2d')!;
+export interface LaptopWbmScreenData {
+  reachable: boolean;
+  sessionUser: { username: string; role: string } | null;
+  activeSection: string;
+  extensionsCount: number;
+  registeredPhones: number;
+  totalPhones: number;
+  callGroupsCount: number;
+  sipStatus: string;
+  lastBackup: string;
+  accounts: { username: string; role: string }[];
+  extensions: { callno: string; displayName: string; type: string; cos: string }[];
+  licenseUsed: number;
+  licenseTotal: number;
+}
 
-  if (kind === 'wbm') {
-    // Authentic Unify OpenScape Business Assistant (Charcoal + Lime-Green #8dc63f Metro Tiles)
-    ctx.fillStyle = '#eef0f2';
-    ctx.fillRect(0, 0, 512, 320);
-    // Charcoal Brand Header
-    ctx.fillStyle = '#2b2e33';
-    ctx.fillRect(0, 0, 512, 30);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 16px sans-serif';
-    ctx.fillText('UNIFY', 14, 21);
-    ctx.font = '13px sans-serif';
-    ctx.fillStyle = '#e5e7eb';
-    ctx.fillText('OpenScape Business Assistant', 310, 20);
-    // Signature Lime-Green Bar
-    ctx.fillStyle = '#8dc63f';
-    ctx.fillRect(0, 30, 512, 18);
+export interface LaptopAttendantScreenData {
+  connected: boolean;
+  nightAnswerActive: boolean;
+  incomingCalls: { callerNumber: string; target: string }[];
+  activeCall: { callerNumber: string; callee: string; status: string } | null;
+  blfTiles: { extension: string; label: string; status: 'ringing' | 'internal' | 'external' | 'idle' }[];
+}
+
+export interface LaptopBillingScreenData {
+  connected: boolean;
+  loggedIn: boolean;
+  activeSection: string;
+  totalCalls: number;
+  totalCostIdr: number;
+  recentCdrs: { time: string; caller: string; callee: string; durSec: number; costIdr: number }[];
+}
+
+function drawBrowserChrome(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  url: string,
+  badgeText?: string,
+  badgeOk?: boolean
+): void {
+  ctx.fillStyle = '#e6e9ed';
+  ctx.fillRect(0, 0, w, 34);
+  ctx.fillStyle = '#c5cbd3';
+  ctx.fillRect(0, 33, w, 1);
+
+  // macOS/browser traffic dots
+  const dots = ['#ff5f56', '#ffbd2e', '#27c93f'];
+  dots.forEach((c, i) => {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.arc(18 + i * 16, 17, 5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // URL bar
+  const barW = badgeText ? w - 210 : w - 82;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(68, 6, barW, 22, 4);
+  ctx.fill();
+  ctx.strokeStyle = '#c5cbd3';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#b91c1c';
+  ctx.font = 'bold 12px monospace';
+  ctx.fillText('Not secure', 78, 17);
+  ctx.fillStyle = '#9ca3af';
+  ctx.fillText('|', 158, 17);
+  ctx.fillStyle = '#374151';
+  ctx.font = '12px monospace';
+  ctx.fillText(url, 170, 17);
+
+  if (badgeText) {
+    ctx.fillStyle = badgeOk ? '#15803d' : '#b91c1c';
+    ctx.beginPath();
+    ctx.roundRect(w - 134, 7, 124, 20, 3);
+    ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 11px monospace';
-    ctx.fillText('Node 2 (SLAVE · 172.16.10.10)        @fachrunhdyt    [Logout]', 14, 43);
-    // White Top Menu Bar
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 48, 512, 22);
-    ctx.fillStyle = '#374151';
-    ctx.font = 'bold 10px sans-serif';
-    ctx.fillText('Home   Administrators   Setup   Expert mode   Backup   License   Service', 12, 63);
-    // Metro Tiles Row 1: OpenScape Business X8 (Dark) + Licensing (Light Gray)
-    ctx.fillStyle = '#32363c';
-    ctx.fillRect(14, 80, 290, 108);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 14px sans-serif';
-    ctx.fillText('OpenScape Business X8', 24, 102);
-    ctx.fillStyle = '#8dc63f';
-    ctx.font = '11px monospace';
-    ctx.fillText('IP: 172.16.10.10 | SLAVE | SYNC OK', 24, 126);
-    ctx.fillStyle = '#d1d5db';
-    ctx.fillText('Customer: Bandara Sultan Hasanuddin', 24, 148);
-    ctx.fillText('SDHC Health: Last Backup OK', 24, 170);
+    ctx.textAlign = 'center';
+    ctx.fillText(badgeText, w - 72, 17);
+  }
+}
 
-    ctx.fillStyle = '#d9dde2';
-    ctx.fillRect(316, 80, 182, 108);
-    ctx.fillStyle = '#1f2937';
-    ctx.font = 'bold 14px sans-serif';
-    ctx.fillText('Licensing', 328, 102);
-    ctx.font = '11px monospace';
-    ctx.fillText('ID: OSB-UPG-88412', 328, 128);
-    ctx.fillStyle = '#15803d';
-    ctx.fillText('IP User: ACTIVE', 328, 154);
+export function drawLaptopWbmScreen(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  data: LaptopWbmScreenData
+): void {
+  drawBrowserChrome(ctx, w, 'https://172.16.10.10', data.reachable ? '172.16.10.10 OK' : 'OFFLINE', data.reachable);
 
-    // Metro Tiles Row 2: Green Checkmark + Green Inventory + Dark Software
-    ctx.fillStyle = '#8dc63f';
-    ctx.fillRect(14, 200, 140, 106);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 7;
+  if (!data.reachable) {
+    ctx.fillStyle = '#f3f4f6';
+    ctx.fillRect(0, 34, w, h - 34);
+    ctx.fillStyle = '#fee2e2';
     ctx.beginPath();
-    ctx.moveTo(58, 252);
-    ctx.lineTo(78, 272);
-    ctx.lineTo(116, 228);
+    ctx.arc(w / 2, 195, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(w / 2 - 12, 183);
+    ctx.lineTo(w / 2 + 12, 207);
+    ctx.moveTo(w / 2 + 12, 183);
+    ctx.lineTo(w / 2 - 12, 207);
     ctx.stroke();
 
-    ctx.fillStyle = '#8dc63f';
-    ctx.fillRect(166, 200, 154, 106);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillText('Inventory', 178, 222);
-    ctx.font = '11px monospace';
-    ctx.fillText('Subscribers: 7', 178, 246);
-    ctx.fillText('IP Phones: 6/6', 178, 266);
-    ctx.fillText('Call Groups: 1', 178, 286);
-
-    ctx.fillStyle = '#32363c';
-    ctx.fillRect(332, 200, 166, 106);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillText('Software', 344, 222);
-    ctx.fillStyle = '#a3e635';
-    ctx.font = '11px monospace';
-    ctx.fillText('osbiz_v2_R7.1.0', 344, 250);
-    ctx.fillStyle = '#8dc63f';
-    ctx.fillText('TELKOM: REG', 344, 276);
-  } else if (kind === 'attendant') {
-    // Authentic Light Windows OpenScape Business Attendant (SOP 04/SOP/IPABX/2025)
-    ctx.fillStyle = '#edf0f4';
-    ctx.fillRect(0, 0, 512, 320);
-    ctx.fillStyle = '#2b2e33';
-    ctx.fillRect(0, 0, 512, 32);
-    ctx.fillStyle = '#8dc63f';
-    ctx.fillRect(10, 7, 46, 18);
-    ctx.fillStyle = '#111827';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.fillText('UNIFY', 15, 20);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 14px sans-serif';
-    ctx.fillText('OpenScape Business Attendant · Ext 1100', 66, 21);
-
-    // Dial bar
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(10, 40, 412, 26);
-    ctx.strokeStyle = '#cbd2d9';
-    ctx.strokeRect(10, 40, 412, 26);
-    ctx.fillStyle = '#4b5563';
-    ctx.font = '11px monospace';
-    ctx.fillText('Enter phone number / name -> [Spacebar Quick Dial]', 18, 57);
-
-    // Incoming & Parked panes
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(10, 74, 200, 74);
-    ctx.fillRect(220, 74, 202, 74);
-    ctx.strokeRect(10, 74, 200, 74);
-    ctx.strokeRect(220, 74, 202, 74);
+    ctx.textAlign = 'center';
     ctx.fillStyle = '#1f2937';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.fillText('Incoming calls', 18, 92);
-    ctx.fillText('Parked / Held conversations', 228, 92);
-
-    // BLF Grid (Yellow/Green/Red/Gray)
-    const blfColors = ['#dcfce7', '#fef9c3', '#fee2e2', '#f8fafc'];
-    for (let r = 0; r < 2; r++) {
-      for (let c = 0; c < 4; c++) {
-        ctx.fillStyle = blfColors[(r * 4 + c) % 4];
-        ctx.fillRect(10 + c * 104, 162 + r * 70, 96, 58);
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.strokeRect(10 + c * 104, 162 + r * 70, 96, 58);
-        ctx.fillStyle = '#111827';
-        ctx.font = 'bold 12px monospace';
-        ctx.fillText(`Ext ${1201 + r * 100 + c}`, 18 + c * 104, 194 + r * 70);
-      }
-    }
-
-    // Right Toolbar
-    ctx.fillStyle = '#dde2e8';
-    ctx.fillRect(432, 32, 80, 288);
-    ['Transfer', 'Disconn', 'Consult', 'Toggle', 'Night'].forEach((lbl, idx) => {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(440, 44 + idx * 50, 64, 40);
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.strokeRect(440, 44 + idx * 50, 64, 40);
-      ctx.fillStyle = '#1f2937';
-      ctx.font = 'bold 10px sans-serif';
-      ctx.fillText(lbl, 448, 68 + idx * 50);
-    });
-  } else {
-    // Authentic Coral-Red + White Web Billing System (SOP pp. 41-42)
-    ctx.fillStyle = '#f4f6f9';
-    ctx.fillRect(0, 0, 512, 320);
-    // Coral-Red Header (#e14d43)
-    ctx.fillStyle = '#e14d43';
-    ctx.fillRect(0, 0, 512, 38);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 16px sans-serif';
-    ctx.fillText('PABX Billing · Bandara Sultan Hasanuddin', 14, 24);
-    // Left White Sidebar
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 38, 118, 282);
-    ctx.fillStyle = '#6b7280';
-    ctx.font = 'bold 9px sans-serif';
-    ctx.fillText('MAIN NAVIGATION', 10, 58);
-    ['Home', 'Calls History', 'Personal Summary', 'Information'].forEach((nav, i) => {
-      ctx.fillStyle = i === 2 ? '#e14d43' : '#f3f4f6';
-      ctx.fillRect(8, 68 + i * 30, 102, 22);
-      ctx.fillStyle = i === 2 ? '#ffffff' : '#374151';
-      ctx.font = 'bold 10px sans-serif';
-      ctx.fillText(nav, 14, 83 + i * 30);
-    });
-    // White CDR Table Card
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(130, 50, 368, 256);
-    ctx.fillStyle = '#e14d43';
-    ctx.fillRect(130, 50, 368, 4);
-    ctx.fillStyle = '#111827';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillText('PERSONAL (EXT) SUMMARY · CALLS HISTORY', 140, 74);
-    for (let i = 0; i < 6; i++) {
-      ctx.fillStyle = i === 0 ? '#e5e7eb' : i % 2 === 0 ? '#f9fafb' : '#ffffff';
-      ctx.fillRect(140, 86 + i * 34, 348, 28);
-      ctx.fillStyle = '#1f2937';
-      ctx.font = '11px monospace';
-      ctx.fillText(
-        i === 0 ? 'TIME     EXT   DEST        DUR   BILL' : `09:1${i}    1201  04113605   01:05 Rp 1.450`,
-        148,
-        104 + i * 34
-      );
-      if (i > 0) {
-        ctx.fillStyle = '#16a34a';
-        ctx.fillRect(442, 92 + i * 34, 38, 16);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 9px sans-serif';
-        ctx.fillText('Detail', 448, 103 + i * 34);
-      }
-    }
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText("This site can't be reached — 172.16.10.10", w / 2, 258);
+    ctx.fillStyle = '#4b5563';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('Pastikan daya PABX-DC, SW-ALL, PC-ALL ON & kabel UTP terhubung.', w / 2, 290);
+    return;
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = maxAniso;
-  return tex;
+  if (!data.sessionUser) {
+    // Exact Authentic Unify OpenScape Business Login Screen (matches WbmSimulator.tsx!)
+    ctx.fillStyle = '#2b2e33';
+    ctx.fillRect(0, 34, w, h - 34);
+
+    // Top-right EN badge
+    ctx.fillStyle = '#3a3e45';
+    ctx.fillRect(w - 58, 50, 38, 22);
+    ctx.strokeStyle = '#525861';
+    ctx.strokeRect(w - 58, 50, 38, 22);
+    ctx.fillStyle = '#d1d5db';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('EN', w - 39, 61);
+
+    // Lime-green vertical brand bar + OpenScape Business Assistant
+    ctx.fillStyle = '#8dc63f';
+    ctx.fillRect(92, 118, 12, 68);
+    ctx.textAlign = 'left';
+    ctx.font = '300 30px sans-serif';
+    ctx.fillText('OpenScape', 118, 136);
+    ctx.font = '400 30px sans-serif';
+    ctx.fillText('Business Assistant', 118, 170);
+
+    // Inline Login form
+    ctx.fillStyle = '#e5e7eb';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.fillText('Login', 118, 214);
+
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = '12px sans-serif';
+    ctx.fillText('User name', 118, 236);
+    ctx.fillText('Password', 346, 236);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(118, 248, 214, 34);
+    ctx.fillRect(346, 248, 214, 34);
+    ctx.fillStyle = '#111827';
+    ctx.font = '14px monospace';
+    ctx.fillText('@fachrunhdyt', 128, 266);
+    ctx.fillText('•••••••••••', 356, 266);
+
+    // Login button
+    ctx.fillStyle = '#e5e7eb';
+    ctx.fillRect(574, 248, 86, 34);
+    ctx.fillStyle = '#1f2937';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Login', 617, 266);
+
+    // SOP Credential Hint chip
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = '12px sans-serif';
+    ctx.fillText('SOP Lab Credentials (Bandara Sultan Hasanuddin)', 118, 314);
+    ctx.fillStyle = '#3a3e45';
+    ctx.fillRect(118, 328, 284, 28);
+    ctx.strokeStyle = '#525861';
+    ctx.strokeRect(118, 328, 284, 28);
+    ctx.fillStyle = '#e5e7eb';
+    ctx.font = '13px monospace';
+    ctx.fillText('@fachrunhdyt / fachrunhdyt (Expert)', 130, 342);
+
+    // Bottom UNIFY wordmark footer
+    ctx.fillStyle = '#3a3e45';
+    ctx.fillRect(28, h - 68, w - 56, 1);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 22px sans-serif';
+    ctx.fillText('U N I F Y', 28, h - 42);
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = '10px sans-serif';
+    ctx.fillText('COMMUNICATE BETTER', 28, h - 22);
+    ctx.textAlign = 'right';
+    ctx.font = '12px monospace';
+    ctx.fillText('osbiz_v2_R7.1.0_019 · SLAVE Node', w - 28, h - 32);
+    return;
+  }
+
+  // Authenticated Unify WBM Dashboard (matches WbmSimulator.tsx!)
+  ctx.fillStyle = '#eef0f2';
+  ctx.fillRect(0, 34, w, h - 34);
+
+  // 1. Dark Charcoal Brand Header
+  ctx.fillStyle = '#2b2e33';
+  ctx.fillRect(0, 34, w, 34);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 18px sans-serif';
+  ctx.fillText('UNIFY', 18, 51);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#e5e7eb';
+  ctx.font = '14px sans-serif';
+  ctx.fillText('OpenScape Business Assistant', w - 18, 51);
+
+  // 2. Signature Lime-Green Status Strip
+  ctx.fillStyle = '#8dc63f';
+  ctx.fillRect(0, 68, w, 24);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 12px monospace';
+  ctx.fillText('Node 2 (SLAVE · 172.16.10.10) · Bandara Sultan Hasanuddin', 18, 80);
+  ctx.textAlign = 'right';
+  ctx.fillText(`${data.sessionUser.username} (${data.sessionUser.role})  [Logout]`, w - 18, 80);
+
+  // 3. White Top Navigation Bar with Active Section Highlight
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 92, w, 30);
+  ctx.fillStyle = '#d1d5db';
+  ctx.fillRect(0, 121, w, 1);
+
+  const navItems: [string, string][] = [
+    ['home', 'Home'],
+    ['administrators', 'Admins'],
+    ['basic-installation', 'Basic'],
+    ['setup', 'Setup'],
+    ['expert', 'Expert'],
+    ['backup', 'Backup'],
+    ['license', 'License'],
+    ['service', 'Service'],
+  ];
+  const tabW = (w - 24) / navItems.length;
+  navItems.forEach(([id, label], idx) => {
+    const tx = 12 + idx * tabW;
+    const active = data.activeSection === id;
+    if (active) {
+      ctx.fillStyle = '#f0fdf4';
+      ctx.fillRect(tx, 93, tabW - 2, 27);
+      ctx.fillStyle = '#8dc63f';
+      ctx.fillRect(tx, 118, tabW - 2, 3);
+    }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = active ? '#15803d' : '#374151';
+    ctx.font = active ? 'bold 12px sans-serif' : '600 12px sans-serif';
+    ctx.fillText(label, tx + tabW / 2, 107);
+  });
+
+  // 4. Dynamic Active Section Content
+  const bodyY = 136;
+  ctx.textAlign = 'left';
+
+  if (data.activeSection === 'home') {
+    // Authentic 5-Tile Metro Layout with LIVE store metrics
+    // Tile 1: OpenScape Business X8 (Dark Charcoal)
+    ctx.fillStyle = '#32363c';
+    ctx.fillRect(18, bodyY, 444, 152);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('OpenScape Business X8', 34, bodyY + 30);
+    ctx.fillStyle = '#8dc63f';
+    ctx.font = 'bold 14px monospace';
+    ctx.fillText('IP: 172.16.10.10 | SLAVE | DATA IN SYNC', 34, bodyY + 62);
+    ctx.fillStyle = '#d1d5db';
+    ctx.font = '14px monospace';
+    ctx.fillText('Customer: Bandara Sultan Hasanuddin', 34, bodyY + 94);
+    ctx.fillText(`Last Backup: ${data.lastBackup}`, 34, bodyY + 124);
+
+    // Tile 2: Licensing (Light Gray)
+    ctx.fillStyle = '#d9dde2';
+    ctx.fillRect(478, bodyY, 272, 152);
+    ctx.fillStyle = '#1f2937';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('Licensing', 494, bodyY + 30);
+    ctx.font = '14px monospace';
+    ctx.fillText('ID: OSB-UPG-88412', 494, bodyY + 66);
+    ctx.fillStyle = '#15803d';
+    ctx.font = 'bold 15px monospace';
+    ctx.fillText(`IP User: ${data.licenseUsed}/${data.licenseTotal} ACTIVE`, 494, bodyY + 104);
+
+    // Row 2 Tiles
+    const r2Y = bodyY + 168;
+    // Tile 3: Green Health Checkmark
+    ctx.fillStyle = '#8dc63f';
+    ctx.fillRect(18, r2Y, 206, 156);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(86, r2Y + 80);
+    ctx.lineTo(114, r2Y + 108);
+    ctx.lineTo(164, r2Y + 50);
+    ctx.stroke();
+
+    // Tile 4: Green Inventory (Live counts)
+    ctx.fillStyle = '#8dc63f';
+    ctx.fillRect(240, r2Y, 242, 156);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 19px sans-serif';
+    ctx.fillText('Inventory', 256, r2Y + 30);
+    ctx.font = 'bold 15px monospace';
+    ctx.fillText(`Subscribers : ${data.extensionsCount}`, 256, r2Y + 66);
+    ctx.fillText(`IP Phones   : ${data.registeredPhones}/${data.totalPhones}`, 256, r2Y + 98);
+    ctx.fillText(`Call Groups : ${data.callGroupsCount}`, 256, r2Y + 130);
+
+    // Tile 5: Dark Software & Trunk
+    ctx.fillStyle = '#32363c';
+    ctx.fillRect(498, r2Y, 252, 156);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 19px sans-serif';
+    ctx.fillText('Software', 514, r2Y + 30);
+    ctx.fillStyle = '#a3e635';
+    ctx.font = 'bold 15px monospace';
+    ctx.fillText('osbiz_v2_R7.1.0', 514, r2Y + 72);
+    ctx.fillStyle = data.sipStatus === 'Registered' ? '#8dc63f' : '#f59e0b';
+    ctx.fillText(`SIP TRUNK: ${data.sipStatus.toUpperCase()}`, 514, r2Y + 114);
+  } else {
+    // Clean white card view for Setup / Expert / Administrators / Backup / License / Service
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(18, bodyY, w - 36, h - bodyY - 18);
+    ctx.fillStyle = '#8dc63f';
+    ctx.fillRect(18, bodyY, w - 36, 5);
+
+    const titles: Record<string, string> = {
+      administrators: 'ADMINISTRATORS & RBAC ACCOUNTS',
+      'basic-installation': 'BASIC INSTALLATION · SYSTEM SETUP',
+      setup: 'SETUP · EXTENSIONS & IP PHONES',
+      expert: 'EXPERT MODE · SIP TRUNK & TELEPHONY',
+      backup: 'DATA BACKUP & SDHC SNAPSHOTS',
+      license: 'LICENSE MANAGEMENT · QUOTA',
+      service: 'SERVICE CENTER · DIAGNOSTICS & PING',
+    };
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 17px sans-serif';
+    ctx.fillText(titles[data.activeSection] || data.activeSection.toUpperCase(), 34, bodyY + 30);
+
+    if (data.activeSection === 'administrators') {
+      data.accounts.slice(0, 6).forEach((acc, i) => {
+        const ry = bodyY + 58 + i * 40;
+        ctx.fillStyle = i % 2 === 0 ? '#f9fafb' : '#ffffff';
+        ctx.fillRect(34, ry, w - 68, 34);
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 14px monospace';
+        ctx.fillText(`${acc.username}`, 46, ry + 18);
+        ctx.fillStyle = '#15803d';
+        ctx.fillText(`ROLE: ${acc.role.toUpperCase()}`, 320, ry + 18);
+      });
+    } else if (data.activeSection === 'setup') {
+      data.extensions.slice(0, 7).forEach((ext, i) => {
+        const ry = bodyY + 54 + i * 36;
+        ctx.fillStyle = i % 2 === 0 ? '#f9fafb' : '#ffffff';
+        ctx.fillRect(34, ry, w - 68, 30);
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 13px monospace';
+        ctx.fillText(`${ext.callno}`, 44, ry + 16);
+        ctx.font = '13px sans-serif';
+        ctx.fillText(ext.displayName, 118, ry + 16);
+        ctx.fillStyle = '#4b5563';
+        ctx.font = '12px monospace';
+        ctx.fillText(`${ext.type} · ${ext.cos}`, 420, ry + 16);
+      });
+    } else {
+      // Live status summary lines for Expert / Backup / License / Basic / Service
+      const lines = [
+        `SIP Trunk Gateway (TELKOM) : 172.24.8.1 · ${data.sipStatus}`,
+        `Active Extensions Configured : ${data.extensionsCount} Subscribers`,
+        `Registered IP Phones         : ${data.registeredPhones} / ${data.totalPhones} Online`,
+        `Call Groups Configured       : ${data.callGroupsCount} Groups`,
+        `IP User License Allocation   : ${data.licenseUsed} / ${data.licenseTotal} Active`,
+        `Last SDHC Data Backup        : ${data.lastBackup}`,
+      ];
+      lines.forEach((line, i) => {
+        const ry = bodyY + 62 + i * 40;
+        ctx.fillStyle = i % 2 === 0 ? '#f3f4f6' : '#ffffff';
+        ctx.fillRect(34, ry, w - 68, 34);
+        ctx.fillStyle = '#1f2937';
+        ctx.font = 'bold 14px monospace';
+        ctx.fillText(line, 48, ry + 18);
+      });
+    }
+  }
+}
+
+export function drawLaptopAttendantScreen(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  data: LaptopAttendantScreenData
+): void {
+  if (!data.connected) {
+    ctx.fillStyle = '#f0f2f5';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.moveTo(w / 2, 165);
+    ctx.lineTo(w / 2 - 34, 224);
+    ctx.lineTo(w / 2 + 34, 224);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!', w / 2, 204);
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('OpenScape Business Attendant Offline', w / 2, 260);
+    ctx.fillStyle = '#4b5563';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('Hubungkan PC Operator (ETH0) ke Switch Bandara & pastikan PABX-DC menyala.', w / 2, 292);
+    return;
+  }
+
+  ctx.fillStyle = '#edf0f4';
+  ctx.fillRect(0, 0, w, h);
+
+  // Title Bar (matches AttendantConsole.tsx!)
+  ctx.fillStyle = '#2b2e33';
+  ctx.fillRect(0, 0, w, 40);
+  ctx.fillStyle = '#8dc63f';
+  ctx.fillRect(14, 9, 58, 22);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('UNIFY', 43, 20);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText('OpenScape Business Attendant', 84, 20);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#d1d5db';
+  ctx.font = '13px monospace';
+  ctx.fillText('Ext 1100 · @fachrunhdyt', w - 16, 20);
+
+  if (data.nightAnswerActive) {
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(w - 300, 10, 92, 20);
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('NIGHT ANS', w - 254, 20);
+  }
+
+  // Quick Dial bar
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(14, 52, 622, 34);
+  ctx.strokeStyle = '#cbd2d9';
+  ctx.strokeRect(14, 52, 622, 34);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#4b5563';
+  ctx.font = '13px monospace';
+  ctx.fillText('Enter phone number / name → [Spasi] Ketik ekstensi atau nama...', 24, 69);
+
+  // Incoming & Active/Parked Call Panes
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(14, 98, 304, 114);
+  ctx.fillRect(332, 98, 304, 114);
+  ctx.strokeStyle = '#cbd2d9';
+  ctx.strokeRect(14, 98, 304, 114);
+  ctx.strokeRect(332, 98, 304, 114);
+
+  ctx.fillStyle = '#1f2937';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText(`Incoming calls (${data.incomingCalls.length})`, 26, 118);
+  ctx.fillText('Active / Parked conversations', 344, 118);
+
+  if (data.incomingCalls.length === 0) {
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = '13px sans-serif';
+    ctx.fillText('Tidak ada panggilan masuk', 26, 158);
+  } else {
+    data.incomingCalls.slice(0, 2).forEach((c, i) => {
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(24, 134 + i * 34, 284, 28);
+      ctx.fillStyle = '#92400e';
+      ctx.font = 'bold 13px monospace';
+      ctx.fillText(`RING: ${c.callerNumber} → ${c.target}`, 32, 148 + i * 34);
+    });
+  }
+
+  if (!data.activeCall) {
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = '13px sans-serif';
+    ctx.fillText('Belum ada panggilan aktif', 344, 158);
+  } else {
+    ctx.fillStyle = '#dcfce7';
+    ctx.fillRect(342, 138, 284, 46);
+    ctx.fillStyle = '#166534';
+    ctx.font = 'bold 14px monospace';
+    ctx.fillText(`${data.activeCall.callerNumber} ↔ ${data.activeCall.callee}`, 352, 156);
+    ctx.font = '12px monospace';
+    ctx.fillText(`STATUS: ${data.activeCall.status.toUpperCase()}`, 352, 174);
+  }
+
+  // Live BLF Grid (real extensions & real status colors!)
+  const tiles = data.blfTiles.slice(0, 8);
+  tiles.forEach((tile, idx) => {
+    const r = Math.floor(idx / 4);
+    const c = idx % 4;
+    const tx = 14 + c * 158;
+    const ty = 228 + r * 116;
+    const bgHex =
+      tile.status === 'ringing'
+        ? '#fef3c7'
+        : tile.status === 'internal'
+        ? '#dcfce7'
+        : tile.status === 'external'
+        ? '#fee2e2'
+        : '#ffffff';
+    const borderHex =
+      tile.status === 'ringing'
+        ? '#f59e0b'
+        : tile.status === 'internal'
+        ? '#22c55e'
+        : tile.status === 'external'
+        ? '#ef4444'
+        : '#cbd5e1';
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(tx, ty, 148, 102);
+    ctx.strokeStyle = borderHex;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(tx, ty, 148, 102);
+    ctx.lineWidth = 1;
+
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 18px monospace';
+    ctx.fillText(`Ext ${tile.extension}`, tx + 12, ty + 32);
+    ctx.fillStyle = '#4b5563';
+    ctx.font = '12px sans-serif';
+    ctx.fillText(tile.label.slice(0, 18), tx + 12, ty + 58);
+    ctx.fillStyle = tile.status === 'idle' ? '#64748b' : '#111827';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText(tile.status.toUpperCase(), tx + 12, ty + 84);
+  });
+
+  // Right Vertical Action Toolbar
+  ctx.fillStyle = '#dde2e8';
+  ctx.fillRect(650, 40, w - 650, h - 40);
+  ['Transfer', 'Disconn', 'Consult', 'Toggle', 'Night'].forEach((lbl, idx) => {
+    const isNightBtn = lbl === 'Night' && data.nightAnswerActive;
+    ctx.fillStyle = isNightBtn ? '#f59e0b' : '#ffffff';
+    ctx.fillRect(662, 56 + idx * 80, 94, 66);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.strokeRect(662, 56 + idx * 80, 94, 66);
+    ctx.fillStyle = isNightBtn ? '#111827' : '#1f2937';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(lbl, 709, 89 + idx * 80);
+  });
+}
+
+export function drawLaptopBillingScreen(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  data: LaptopBillingScreenData
+): void {
+  drawBrowserChrome(ctx, w, 'https://172.16.30.15/pabx');
+
+  if (!data.connected) {
+    ctx.fillStyle = '#f3f4f6';
+    ctx.fillRect(0, 34, w, h - 34);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#d97706';
+    ctx.font = 'bold 42px sans-serif';
+    ctx.fillText('▲', w / 2, 196);
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('https://172.16.30.15/pabx Unreachable', w / 2, 248);
+    ctx.fillStyle = '#4b5563';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('Hubungkan kabel ETH0 PC Billing ke Switch Bandara & pastikan PABX-DC menyala.', w / 2, 280);
+    return;
+  }
+
+  if (!data.loggedIn) {
+    // Exact Bandara Sultan Hasanuddin Blue Billing Login Screen (matches BillingSystem.tsx!)
+    ctx.fillStyle = '#3e4a82';
+    ctx.fillRect(0, 34, w, h - 34);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText('Bandara Sultan Hasanuddin Makassar', w / 2, 92);
+    ctx.fillStyle = '#c7d2fe';
+    ctx.font = '15px sans-serif';
+    ctx.fillText('PABX Billing & Call Accounting System', w / 2, 120);
+
+    // Centered white login card
+    const cardW = 350;
+    const cardX = (w - cardW) / 2;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(cardX, 148, cardW, 278, 4);
+    ctx.fill();
+
+    ctx.fillStyle = '#4b5563';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('Sign in to start your session', w / 2, 178);
+    ctx.fillStyle = '#e5e7eb';
+    ctx.fillRect(cardX + 22, 196, cardW - 44, 1);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#374151';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText('Username', cardX + 24, 218);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.strokeRect(cardX + 24, 230, cardW - 48, 34);
+    ctx.fillStyle = '#111827';
+    ctx.font = '14px monospace';
+    ctx.fillText('@fachrunhdyt', cardX + 34, 248);
+
+    ctx.fillStyle = '#374151';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText('Password', cardX + 24, 286);
+    ctx.strokeRect(cardX + 24, 298, cardW - 48, 34);
+    ctx.fillStyle = '#111827';
+    ctx.font = '14px monospace';
+    ctx.fillText('•••••••••••', cardX + 34, 316);
+
+    // Coral-Red Sign In button
+    ctx.fillStyle = '#e14d43';
+    ctx.beginPath();
+    ctx.roundRect(cardX + 24, 354, cardW - 48, 38, 3);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Sign In', w / 2, 373);
+    return;
+  }
+
+  // Authenticated Coral-Red + White Web Billing System (matches BillingSystem.tsx!)
+  ctx.fillStyle = '#f4f6f9';
+  ctx.fillRect(0, 34, w, h - 34);
+
+  // Coral-Red Header (#e14d43)
+  ctx.fillStyle = '#e14d43';
+  ctx.fillRect(0, 34, w, 46);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 18px sans-serif';
+  ctx.fillText('PABX Billing · Bandara Sultan Hasanuddin', 18, 57);
+  ctx.textAlign = 'right';
+  ctx.font = '13px monospace';
+  ctx.fillText('@fachrunhdyt', w - 18, 57);
+
+  // Left White Sidebar
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 80, 174, h - 80);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#6b7280';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.fillText('MAIN NAVIGATION', 14, 104);
+
+  const navs: [string, string][] = [
+    ['home', 'Home'],
+    ['calls-history', 'Calls History'],
+    ['personal-summary', 'Personal Summary'],
+    ['information', 'Information'],
+  ];
+  navs.forEach(([id, label], i) => {
+    const active = data.activeSection === id;
+    ctx.fillStyle = active ? '#e14d43' : '#f3f4f6';
+    ctx.fillRect(10, 120 + i * 42, 154, 32);
+    ctx.fillStyle = active ? '#ffffff' : '#374151';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(label, 20, 136 + i * 42);
+  });
+
+  // Main White CDR Table Card with Coral-Red Top Accent
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(190, 94, w - 206, h - 110);
+  ctx.fillStyle = '#e14d43';
+  ctx.fillRect(190, 94, w - 206, 5);
+
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText(`PERSONAL SUMMARY · ${data.totalCalls} CALLS`, 206, 122);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#e14d43';
+  ctx.font = 'bold 15px monospace';
+  ctx.fillText(`Total: Rp ${data.totalCostIdr.toLocaleString('id-ID')}`, w - 30, 122);
+
+  // Header Row + Live CDR Rows
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#e5e7eb';
+  ctx.fillRect(206, 144, w - 238, 34);
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 13px monospace';
+  ctx.fillText('TIME      EXT    DEST          DUR    BILL', 216, 161);
+
+  data.recentCdrs.slice(0, 7).forEach((rec, i) => {
+    const ry = 180 + i * 38;
+    ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#f9fafb';
+    ctx.fillRect(206, ry, w - 238, 34);
+    ctx.fillStyle = '#1f2937';
+    ctx.font = '13px monospace';
+    const mm = String(Math.floor(rec.durSec / 60)).padStart(2, '0');
+    const ss = String(rec.durSec % 60).padStart(2, '0');
+    const rowStr = `${rec.time.slice(0, 8).padEnd(9)} ${rec.caller.padEnd(6)} ${rec.callee.slice(0, 12).padEnd(13)} ${mm}:${ss}  Rp ${rec.costIdr.toLocaleString('id-ID')}`;
+    ctx.fillText(rowStr, 216, ry + 18);
+
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(w - 92, ry + 7, 52, 20);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Detail', w - 66, ry + 17);
+    ctx.textAlign = 'left';
+  });
 }
 
 function createTufFrontBezelTexture(maxAniso: number): THREE.CanvasTexture {
@@ -1747,15 +2276,33 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     portAnchors.set('mdf-lama:in-pabx', new THREE.Vector3(-0.45, 0.3, 0.2));
     portAnchors.set('mdf-lama:in-pstn', new THREE.Vector3(0.45, 0.3, 0.2));
     portAnchors.set('mdf-lama:out-tb', new THREE.Vector3(1.1, -0.25, 0.14));
-  } else if (device.category === 'workstation-pc') {
-    // ASUS TUF Gaming A15 (FA506) 3D Laptop Workstation (Front & Back Reference Parity)
+  }
+
+  let laptopScreen: LaptopScreenSurface | undefined;
+
+  if (device.category === 'workstation-pc') {
+    // ASUS TUF Gaming A15 (FA506) 3D Laptop Workstation (Front & Back Reference Parity + Live App Screen Sync)
     hitSize = [2.0, 1.15, 1.35];
     labelOffset = new THREE.Vector3(0, 1.18, -0.15);
     selectRadius = 1.05;
 
-    const screenKind =
+    const screenKind: 'wbm' | 'attendant' | 'billing' =
       device.id === 'pc-maint' ? 'wbm' : device.id === 'pc-operator' ? 'attendant' : 'billing';
-    screenOnTexture = createMonitorScreenTexture(screenKind, maxAniso);
+    const screenCanvas = document.createElement('canvas');
+    screenCanvas.width = 768;
+    screenCanvas.height = 480;
+    const screenCtx = screenCanvas.getContext('2d')!;
+    const screenTex = new THREE.CanvasTexture(screenCanvas);
+    screenTex.colorSpace = THREE.SRGBColorSpace;
+    screenTex.anisotropy = maxAniso;
+    screenOnTexture = screenTex;
+    laptopScreen = {
+      kind: screenKind,
+      canvas: screenCanvas,
+      ctx: screenCtx,
+      texture: screenTex,
+      lastKey: '',
+    };
 
     const tufBodyMat = new THREE.MeshStandardMaterial({
       color: 0x171a20,
@@ -2299,6 +2846,7 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     activityLeds,
     screenMat,
     screenOnTexture,
+    laptopScreen,
     phoneLcd,
     handsetMesh,
     restingCoilMesh,

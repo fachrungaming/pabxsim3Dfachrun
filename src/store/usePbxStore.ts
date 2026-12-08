@@ -149,6 +149,8 @@ interface PbxStoreState {
 
   // Billing & Trunk Tester
   billingLoggedIn: boolean;
+  wbmActiveSection: string;
+  billingActiveSection: string;
   cdrRecords: CdrRecord[];
   trunkTraces: TrunkTestTrace[];
 
@@ -161,6 +163,8 @@ interface PbxStoreState {
   setActiveModuleId: (id: number) => void;
   selectDevice: (deviceId: string, openLinkedTab?: boolean) => void;
   setActiveTab: (tab: RightPanelTab) => void;
+  setWbmActiveSection: (section: string) => void;
+  setBillingActiveSection: (section: string) => void;
   toggleRightPanel: () => void;
   toggle3dLabels: () => void;
   togglePackets: () => void;
@@ -683,6 +687,8 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
   nightAnswerActive: false,
 
   billingLoggedIn: false,
+  wbmActiveSection: 'home',
+  billingActiveSection: 'personal-summary',
   cdrRecords: INITIAL_CDR.map((r) => ({ ...r })),
   trunkTraces: [],
 
@@ -701,6 +707,8 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
     }));
   },
   setActiveTab: (activeTab) => set({ activeTab, showRightPanel: true }),
+  setWbmActiveSection: (wbmActiveSection) => set({ wbmActiveSection }),
+  setBillingActiveSection: (billingActiveSection) => set({ billingActiveSection }),
   toggleRightPanel: () => set((s) => ({ showRightPanel: !s.showRightPanel })),
   toggle3dLabels: () => set((s) => ({ show3dLabels: !s.show3dLabels })),
   togglePackets: () => set((s) => ({ packetsEnabled: !s.packetsEnabled })),

@@ -125,8 +125,13 @@ export const WbmSimulator: React.FC = () => {
   const [loginPass, setLoginPass] = useState('fachrunhdyt');
   const [loginFeedback, setLoginFeedback] = useState<string | null>(null);
 
-  // Navigation State
-  const [topSection, setTopSection] = useState<TopSection>('home');
+  // Navigation State (synced to store so 3D PC Maintenance laptop display mirrors active view)
+  const setWbmActiveSection = usePbxStore((s) => s.setWbmActiveSection);
+  const [topSection, setTopSectionState] = useState<TopSection>('home');
+  const setTopSection = (sec: TopSection) => {
+    setTopSectionState(sec);
+    setWbmActiveSection(sec);
+  };
   const [setupSub, setSetupSub] = useState<SetupSub>('ip-phones');
   const [expertSub, setExpertSub] = useState<ExpertSub>('voice-gateway');
   const [serviceSub, setServiceSub] = useState<ServiceSub>('status');
