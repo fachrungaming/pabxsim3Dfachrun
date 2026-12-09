@@ -175,7 +175,7 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     ],
   },
 
-  // === WORKSTATION PCs (Mid-Lab Desk Row) ===
+  // === WORKSTATION PCs (Mid-Lab Desk Row z = 0.55) ===
   {
     id: 'pc-maint',
     name: 'PC Maintenance',
@@ -185,7 +185,7 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     model: 'ASUS TUF Gaming A15 · OpenScape Business Assistant',
     ip: '172.16.10.25',
     role: 'Runs WBM Browser (https://172.16.10.10)',
-    position: [-4.6, 0.92, 0.7],
+    position: [-4.6, 0.92, 0.55],
     ports: [
       { id: 'pc-maint:eth0', deviceId: 'pc-maint', label: 'ETH0', kind: 'eth' },
     ],
@@ -200,7 +200,7 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     model: 'ASUS TUF Gaming A15 + Headset · Attendant Console',
     ip: '172.16.10.26',
     role: 'Runs OpenScape Business Attendant Console (Ext 1100)',
-    position: [-0.8, 0.92, 0.7],
+    position: [-0.8, 0.92, 0.55],
     ports: [
       { id: 'pc-operator:eth0', deviceId: 'pc-operator', label: 'ETH0', kind: 'eth' },
     ],
@@ -215,14 +215,29 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     model: 'ASUS TUF Gaming A15 · Web Billing Portal',
     ip: '172.16.30.15',
     role: 'Runs Web Billing System (https://172.16.30.15/pabx)',
-    position: [3.0, 0.92, 0.7],
+    position: [3.0, 0.92, 0.55],
     ports: [
       { id: 'pc-billing:eth0', deviceId: 'pc-billing', label: 'ETH0', kind: 'eth' },
     ],
     linkedTab: 'billing',
   },
 
-  // === ENDPOINT TELEPHONES — ROW 1 (Existing Operational Bench z = 3.7) ===
+  // === EXTERNAL HANDPHONE (Dedicated Side Desk x = 7.4, z = 0.55) ===
+  {
+    id: 'handphone-ext',
+    name: 'Handphone Eksternal (PSTN / 4G-5G)',
+    shortName: 'Handphone Eksternal',
+    category: 'mobile-handphone',
+    powerGroup: null,
+    model: 'Smartphone Caller · External PSTN / Mobile One-Number',
+    ip: '4G/5G Seluler (+628114400123)',
+    role: 'Simulasi Penelepon Eksternal (DID SIP Trunk / Blacklist / One-Number Mobile)',
+    position: [7.4, 0.92, 0.55],
+    ports: [],
+    linkedTab: 'trunk',
+  },
+
+  // === ENDPOINT TELEPHONES — ROW 1 (Existing Operational Bench z = 4.25) ===
   {
     id: 'phone-te',
     name: 'IP Phone Elban',
@@ -232,7 +247,7 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     model: 'Siemens / Unify OpenStage 15 T (System Client)',
     ip: '172.16.40.11',
     role: 'Elban Operational Endpoint (Ext 1111)',
-    position: [-5.6, 0.92, 3.7],
+    position: [-6.0, 0.92, 4.25],
     ports: [{ id: 'phone-te:lan', deviceId: 'phone-te', label: 'LAN/PoE', kind: 'poe' }],
     linkedTab: 'phone',
     linkedPhoneId: 'phone-te',
@@ -246,7 +261,7 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     model: 'Siemens / Unify OpenStage 15 T (System Client)',
     ip: '172.16.40.12',
     role: 'Informasi Airport Desk Endpoint (Ext 2222)',
-    position: [-3.1, 0.92, 3.7],
+    position: [-3.4, 0.92, 4.25],
     ports: [{ id: 'phone-ts:lan', deviceId: 'phone-ts', label: 'LAN/PoE', kind: 'poe' }],
     linkedTab: 'phone',
     linkedPhoneId: 'phone-ts',
@@ -260,7 +275,7 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     model: 'Siemens / Unify OpenStage 15 T (SIP Client)',
     ip: '172.16.40.13',
     role: 'Costumer Service SIP Endpoint (Ext 3333)',
-    position: [-0.6, 0.92, 3.7],
+    position: [-0.8, 0.92, 4.25],
     ports: [{ id: 'phone-tu:lan', deviceId: 'phone-tu', label: 'LAN/PoE', kind: 'poe' }],
     linkedTab: 'phone',
     linkedPhoneId: 'phone-tu',
@@ -274,7 +289,7 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     model: 'Siemens / Unify OpenStage 15 T',
     ip: '172.16.40.14',
     role: 'ATC / Tower PK Operational Endpoint (Ext 4444)',
-    position: [1.9, 0.92, 3.7],
+    position: [1.8, 0.92, 4.25],
     ports: [{ id: 'phone-ppk:lan', deviceId: 'phone-ppk', label: 'LAN/PoE', kind: 'poe' }],
     linkedTab: 'phone',
     linkedPhoneId: 'phone-ppk',
@@ -288,7 +303,7 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     model: 'Siemens / Unify OpenStage 15 T',
     ip: '172.16.20.65',
     role: 'Tower Airnav Cross-Node Endpoint (Ext 5555)',
-    position: [4.3, 0.92, 3.7],
+    position: [4.4, 0.92, 4.25],
     ports: [{ id: 'phone-cab:lan', deviceId: 'phone-cab', label: 'LAN/PoE', kind: 'poe' }],
     linkedTab: 'phone',
     linkedPhoneId: 'phone-cab',
@@ -301,13 +316,13 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     powerGroup: 'PHONE-ALL',
     model: 'Siemens / Unify OpenStage 15 T Digital Handset (UP0/E)',
     role: 'AMC Hybrid Endpoint via MDF & Terminal Box (Ext 6666)',
-    position: [6.6, 0.92, 3.7],
+    position: [7.0, 0.92, 4.25],
     ports: [{ id: 'phone-analog:rj11', deviceId: 'phone-analog', label: 'RJ11 Line', kind: 'rj11' }],
     linkedTab: 'phone',
     linkedPhoneId: 'phone-analog',
   },
 
-  // === ENDPOINT TELEPHONES — ROW 2 (New Front Bench z = 6.2 · Status Kosong / Belum Diinstal) ===
+  // === ENDPOINT TELEPHONES — ROW 2 (New Front Bench z = 7.95 · Status Kosong / Belum Diinstal) ===
   {
     id: 'phone-new-1',
     name: 'OpenStage 15 T · Slot Baru #1',
@@ -317,7 +332,7 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     model: 'Siemens / Unify OpenStage 15 T (Unconfigured)',
     ip: 'Belum Diatur',
     role: 'Ekstensi Tambahan #1 (Status Kosong — Siap Tambah & Instalasi SOP)',
-    position: [-5.6, 0.92, 6.2],
+    position: [-6.0, 0.92, 7.95],
     ports: [{ id: 'phone-new-1:lan', deviceId: 'phone-new-1', label: 'LAN/PoE', kind: 'poe' }],
     linkedTab: 'phone',
     linkedPhoneId: 'phone-new-1',
@@ -331,7 +346,7 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     model: 'Siemens / Unify OpenStage 15 T (Unconfigured)',
     ip: 'Belum Diatur',
     role: 'Ekstensi Tambahan #2 (Status Kosong — Siap Tambah & Instalasi SOP)',
-    position: [-3.1, 0.92, 6.2],
+    position: [-3.4, 0.92, 7.95],
     ports: [{ id: 'phone-new-2:lan', deviceId: 'phone-new-2', label: 'LAN/PoE', kind: 'poe' }],
     linkedTab: 'phone',
     linkedPhoneId: 'phone-new-2',
@@ -345,7 +360,7 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     model: 'Siemens / Unify OpenStage 15 T (Unconfigured)',
     ip: 'Belum Diatur',
     role: 'Ekstensi Tambahan #3 (Status Kosong — Siap Tambah & Instalasi SOP)',
-    position: [-0.6, 0.92, 6.2],
+    position: [-0.8, 0.92, 7.95],
     ports: [{ id: 'phone-new-3:lan', deviceId: 'phone-new-3', label: 'LAN/PoE', kind: 'poe' }],
     linkedTab: 'phone',
     linkedPhoneId: 'phone-new-3',
@@ -359,7 +374,7 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     model: 'Siemens / Unify OpenStage 15 T (Unconfigured)',
     ip: 'Belum Diatur',
     role: 'Ekstensi Tambahan #4 (Status Kosong — Siap Tambah & Instalasi SOP)',
-    position: [1.9, 0.92, 6.2],
+    position: [1.8, 0.92, 7.95],
     ports: [{ id: 'phone-new-4:lan', deviceId: 'phone-new-4', label: 'LAN/PoE', kind: 'poe' }],
     linkedTab: 'phone',
     linkedPhoneId: 'phone-new-4',
@@ -373,7 +388,7 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     model: 'Siemens / Unify OpenStage 15 T (Unconfigured)',
     ip: 'Belum Diatur',
     role: 'Ekstensi Tambahan #5 (Status Kosong — Siap Tambah & Instalasi SOP)',
-    position: [4.3, 0.92, 6.2],
+    position: [4.4, 0.92, 7.95],
     ports: [{ id: 'phone-new-5:lan', deviceId: 'phone-new-5', label: 'LAN/PoE', kind: 'poe' }],
     linkedTab: 'phone',
     linkedPhoneId: 'phone-new-5',
@@ -387,7 +402,7 @@ export const HARDWARE_DEVICES: HardwareDevice[] = [
     model: 'Siemens / Unify OpenStage 15 T (Unconfigured)',
     ip: 'Belum Diatur',
     role: 'Ekstensi Tambahan #6 (Status Kosong — Siap Tambah & Instalasi SOP)',
-    position: [6.6, 0.92, 6.2],
+    position: [7.0, 0.92, 7.95],
     ports: [{ id: 'phone-new-6:lan', deviceId: 'phone-new-6', label: 'LAN/PoE', kind: 'poe' }],
     linkedTab: 'phone',
     linkedPhoneId: 'phone-new-6',

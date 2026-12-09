@@ -21,21 +21,27 @@ export const TrunkTester: React.FC = () => {
   const mobileRules = usePbxStore((s) => s.mobileRules);
   const activeCalls = usePbxStore((s) => s.activeCalls);
   const extensions = usePbxStore((s) => s.extensions);
+  const callerNumber = usePbxStore((s) => s.externalHandphoneCaller);
+  const dialedDid = usePbxStore((s) => s.externalHandphoneDialedDid);
+  const setCallerNumber = usePbxStore((s) => s.setExternalHandphoneCaller);
+  const setDialedDid = usePbxStore((s) => s.setExternalHandphoneDialedDid);
   const simulateIncomingTrunkCall = usePbxStore((s) => s.simulateIncomingTrunkCall);
   const mobileAnswerCall = usePbxStore((s) => s.mobileAnswerCall);
   const mobileHangupCall = usePbxStore((s) => s.mobileHangupCall);
   const mobileOriginateCall = usePbxStore((s) => s.mobileOriginateCall);
+  const hangupCallById = usePbxStore((s) => s.hangupCallById);
 
   const [source, setSource] = useState<'SIP' | 'Analog' | 'Mobile'>('SIP');
-  const [callerNumber, setCallerNumber] = useState('+628114400123');
   const [isAnonymous, setIsAnonymous] = useState(false);
-  const [dialedDid, setDialedDid] = useState('04113605100');
   const [analogPortNumber, setAnalogPortNumber] = useState(ANALOG_TRUNK_PORTS[0].number);
   const [selectedMobile, setSelectedMobile] = useState(mobileRules[0]?.mobileNumber || '+628114400123');
   const [mobileDialTarget, setMobileDialTarget] = useState('1100');
 
   const sipUp = isSipTrunkLinkOperational({ power, cables, sipTrunk });
   const mobileActiveCalls = activeCalls.filter((c) => !!c.mobileRingingNumber);
+  const externalActiveCalls = activeCalls.filter(
+    (c) => c.type === 'external-in' || c.type === 'analog-in' || !!c.mobileRingingNumber
+  );
 
   const handleTestCall = () => {
     if (source === 'Mobile') return;
@@ -325,6 +331,49 @@ export const TrunkTester: React.FC = () => {
               Simulasikan Panggilan Masuk ({source})
             </button>
           </div>
+
+          {externalActiveCalls.length > 0 && (
+            <div className="mt-2.5 space-y-1.5 rounded-lg border border-emerald-700/40 bg-emerald-950/20 p-2.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-300">
+                <span className="flex items-center gap-1.5">
+                  <Smartphone className="h-3.5 w-3.5" /> Panggilan Handphone Eksternal Aktif ({externalActiveCalls.length})
+                </span>
+              </div>
+              {externalActiveCalls.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-950/90 px-2.5 py-1.5"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-mono text-[11px] font-semibold text-white">
+                      {c.callerNumber} → {c.connectedExtension || c.calleeNumber}
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      Status: <span className="uppercase font-semibold text-amber-300">{c.status}</span> · {c.calleeName}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {c.mobileRingingNumber && c.status === 'ringing' && (
+                      <button
+                        type="button"
+                        onClick={() => mobileAnswerCall(c.id)}
+                        className="flex items-center gap-1 rounded bg-cyan-600 px-2 py-1 text-[10.5px] font-semibold text-white hover:bg-cyan-500 cursor-pointer"
+                      >
+                        <PhoneCall className="h-3 w-3" /> Jawab
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => hangupCallById(c.id)}
+                      className="flex items-center gap-1 rounded bg-rose-600 px-2 py-1 text-[10.5px] font-semibold text-white hover:bg-rose-500 cursor-pointer"
+                    >
+                      <PhoneOff className="h-3 w-3" /> Tutup
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Diagnostic Trace Log */}
           <div className="mt-3 min-h-0 flex-1 overflow-y-auto space-y-2">

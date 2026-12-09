@@ -4,7 +4,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CABLE_COLOR_HEX, HARDWARE_DEVICES } from '../data/hardwareCatalog';
 import { audioEngine } from '../engine/audioEngine';
-import { findCablePath, isDevicePowered, isPhoneRegistered, usePbxStore } from '../store/usePbxStore';
+import {
+  findCablePath,
+  isDevicePowered,
+  isPhoneRegistered,
+  isSipTrunkLinkOperational,
+  type RoomLightZone,
+  usePbxStore,
+} from '../store/usePbxStore';
 import type { CameraPresetId, PowerGroupId } from '../types/pbx';
 import {
   buildFirstPersonLeftEarHandset,
@@ -14,6 +21,7 @@ import {
   drawLaptopAttendantScreen,
   drawLaptopBillingScreen,
   drawLaptopWbmScreen,
+  drawMobileHandphoneScreen,
   drawOpenStage15TLcd,
   updateDynamicCoiledCordMesh,
   type DeviceMeshRig,
@@ -50,15 +58,15 @@ interface ProjectedLabel {
 }
 
 const CAMERA_PRESETS: Record<CameraPresetId, { pos: [number, number, number]; target: [number, number, number] }> = {
-  isometric: { pos: [0.6, 10.2, 14.8], target: [0.2, 1.0, 1.8] },
-  'room-overview': { pos: [12.0, 8.6, 13.2], target: [0.0, 1.2, 0.6] },
-  'top-down': { pos: [0.0, 18.8, 1.4], target: [0.0, 0.8, 1.2] },
+  isometric: { pos: [0.6, 5.4, 15.6], target: [0.4, 1.05, 1.8] },
+  'room-overview': { pos: [13.2, 5.2, 15.4], target: [-0.8, 1.1, 1.2] },
+  'top-down': { pos: [0.5, 6.3, 4.4], target: [0.5, 0.7, 2.5] },
   'pabx-rack': { pos: [-3.4, 2.2, 1.8], target: [-3.4, 1.6, -3.4] },
   'mdf-analog': { pos: [5.4, 2.2, -0.4], target: [5.4, 1.7, -4.3] },
-  'pc-maintenance': { pos: [-4.6, 2.0, 3.0], target: [-4.6, 1.5, 0.5] },
-  'pc-operator': { pos: [-0.8, 2.0, 3.0], target: [-0.8, 1.5, 0.5] },
-  'pc-billing': { pos: [3.0, 2.0, 3.0], target: [3.0, 1.5, 0.5] },
-  'ip-phone': { pos: [-1.8, 3.3, 9.6], target: [-0.4, 1.05, 4.9] },
+  'pc-maintenance': { pos: [-4.6, 2.0, 2.85], target: [-4.6, 1.5, 0.4] },
+  'pc-operator': { pos: [-0.8, 2.0, 2.85], target: [-0.8, 1.5, 0.4] },
+  'pc-billing': { pos: [3.0, 2.0, 2.85], target: [3.0, 1.5, 0.4] },
+  'ip-phone': { pos: [-1.4, 3.6, 13.8], target: [0.4, 1.05, 5.8] },
 };
 
 // Pre-allocated math helpers (zero GC inside animation loop)
@@ -79,6 +87,11 @@ function getDeviceFocusView(deviceId: string): { pos: [number, number, number]; 
       return {
         pos: [x, y + 1.05, z + 2.05],
         target: [x, y + 0.42, z - 0.12],
+      };
+    case 'mobile-handphone':
+      return {
+        pos: [x, y + 0.72, z + 1.28],
+        target: [x, y + 0.36, z - 0.04],
       };
     case 'endpoint-phone':
       return {
@@ -183,8 +196,8 @@ export const LabCanvas3D: React.FC = () => {
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b1120);
-    scene.fog = new THREE.FogExp2(0x0b1120, 0.022);
-    scene.environmentIntensity = 0.42;
+    scene.fog = new THREE.FogExp2(0x0b1120, 0.011);
+    scene.environmentIntensity = 0.38;
 
     // Mandatory studio environment reflection (softened via scene.environmentIntensity for zero glare)
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -218,31 +231,37 @@ export const LabCanvas3D: React.FC = () => {
     controls.target.set(...CAMERA_PRESETS.isometric.target);
     controls.update();
 
-    // Calibrated Anti-Glare 3-Point Studio Lighting Rig
-    const hemiLight = new THREE.HemisphereLight(0xb8c4d4, 0x0b1120, 0.62);
+    // Calibrated Anti-Glare Indoor Studio Lighting Rig
+    const hemiLight = new THREE.HemisphereLight(0xb8c4d4, 0x0b1120, 0.52);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff8ee, 0.92);
+    const keyLight = new THREE.DirectionalLight(0xfff8ee, 0.68);
     keyLight.position.set(7.5, 12.5, 8.5);
     if (!isSoftwareGl) {
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(1024, 1024);
-      keyLight.shadow.camera.left = -12;
-      keyLight.shadow.camera.right = 12;
-      keyLight.shadow.camera.top = 10;
-      keyLight.shadow.camera.bottom = -10;
+      keyLight.shadow.camera.left = -16;
+      keyLight.shadow.camera.right = 16;
+      keyLight.shadow.camera.top = 14;
+      keyLight.shadow.camera.bottom = -12;
       keyLight.shadow.bias = -0.0005;
       keyLight.shadow.normalBias = 0.02;
     }
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.28);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.22);
     rimLight.position.set(-9, 6, -8);
     scene.add(rimLight);
 
-    // Build Room & All Hardware Device Rigs
+    // Build Enclosed Lab Room, Interactive Lamps/Switches & All Hardware Device Rigs
     const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-    const { roomGroup, floorMesh } = buildLabRoomEnvironment(scene, maxAniso);
+    const {
+      roomGroup,
+      floorMesh,
+      roomControls,
+      zoneLights,
+      switchLedMats,
+    } = buildLabRoomEnvironment(scene, maxAniso);
 
     // Subtle floor target reticle & click pulse ring for floor-click POV teleport
     const floorReticleGroup = new THREE.Group();
@@ -285,8 +304,9 @@ export const LabCanvas3D: React.FC = () => {
 
     const rigs = new Map<string, DeviceMeshRig>();
     const hitBoxes: THREE.Object3D[] = [];
-    const allInteractiveControls: InteractiveControl[] = [];
-    const controlHitMeshes: THREE.Object3D[] = [];
+    const allInteractiveControls: InteractiveControl[] = [...roomControls];
+    const roomControlHitMeshes: THREE.Object3D[] = roomControls.map((c) => c.hitMesh);
+    const controlHitMeshes: THREE.Object3D[] = [...roomControlHitMeshes];
     const portWorldPositions = new Map<string, THREE.Vector3>();
 
     HARDWARE_DEVICES.forEach((dev) => {
@@ -437,9 +457,8 @@ export const LabCanvas3D: React.FC = () => {
 
     const candidateControlMeshes: THREE.Object3D[] = [];
     const pickVisibleControl = (deviceHits?: THREE.Intersection[]): InteractiveControl | null => {
-      // Two-stage fast raycast: only test interactive button meshes on intersected device hitboxes
       const boxHits = deviceHits ?? raycaster.intersectObjects(hitBoxes, false);
-      if (boxHits.length === 0) return null;
+      const nearestBoxDist = boxHits.length > 0 ? boxHits[0].distance : Infinity;
 
       candidateControlMeshes.length = 0;
       for (let i = 0; i < boxHits.length; i++) {
@@ -451,22 +470,45 @@ export const LabCanvas3D: React.FC = () => {
           }
         }
       }
-      if (candidateControlMeshes.length === 0) return null;
 
-      const hits = raycaster.intersectObjects(candidateControlMeshes, false);
-      for (const h of hits) {
-        let cur: THREE.Object3D | null = h.object;
-        let vis = true;
-        while (cur) {
-          if (!cur.visible) {
-            vis = false;
-            break;
+      const findFirstVisible = (hits: THREE.Intersection[]): THREE.Intersection | null => {
+        for (const h of hits) {
+          let cur: THREE.Object3D | null = h.object;
+          let vis = true;
+          while (cur) {
+            if (!cur.visible) {
+              vis = false;
+              break;
+            }
+            cur = cur.parent;
           }
-          cur = cur.parent;
+          if (vis && h.object.userData.controlRef) {
+            return h;
+          }
         }
-        if (vis && h.object.userData.controlRef) {
-          return h.object.userData.controlRef as InteractiveControl;
-        }
+        return null;
+      };
+
+      const devHit =
+        candidateControlMeshes.length > 0
+          ? findFirstVisible(raycaster.intersectObjects(candidateControlMeshes, false))
+          : null;
+      const roomHit =
+        roomControlHitMeshes.length > 0
+          ? findFirstVisible(raycaster.intersectObjects(roomControlHitMeshes, false))
+          : null;
+
+      if (devHit && roomHit) {
+        return (
+          (devHit.distance <= roomHit.distance ? devHit : roomHit).object.userData
+            .controlRef as InteractiveControl
+        );
+      }
+      if (devHit) {
+        return devHit.object.userData.controlRef as InteractiveControl;
+      }
+      if (roomHit && roomHit.distance <= nearestBoxDist + 0.05) {
+        return roomHit.object.userData.controlRef as InteractiveControl;
       }
       return null;
     };
@@ -475,14 +517,14 @@ export const LabCanvas3D: React.FC = () => {
       const roomHits = raycaster.intersectObjects(roomGroup.children, true);
       if (roomHits.length === 0 || roomHits[0].object !== floorMesh) return null;
       const p = roomHits[0].point;
-      // Keep POV inside the lab room bounds (in front of back wall z = -4.65)
-      if (p.z < -4.2 || p.z > 10.4 || p.x < -12.5 || p.x > 12.5) return null;
+      // Keep POV inside the spacious enclosed lab room bounds
+      if (p.z < -4.1 || p.z > 16.4 || p.x < -15.0 || p.x > 15.0) return null;
       return p;
     };
 
     const movePovAboveFloor = (pt: THREE.Vector3) => {
-      const px = THREE.MathUtils.clamp(pt.x, -11.5, 11.5);
-      const pz = THREE.MathUtils.clamp(pt.z, -4.0, 10.0);
+      const px = THREE.MathUtils.clamp(pt.x, -15.0, 15.0);
+      const pz = THREE.MathUtils.clamp(pt.z, -4.1, 16.2);
       const eyeY = 1.85;
       const stNow = usePbxStore.getState();
 
@@ -539,6 +581,22 @@ export const LabCanvas3D: React.FC = () => {
 
     const executeControlAction = (ctrl: InteractiveControl) => {
       const st = usePbxStore.getState();
+
+      if (ctrl.actionType === 'room-light-toggle') {
+        audioEngine.playMechanicalClick(true);
+        const zone = (ctrl.payload || 'server') as RoomLightZone;
+        const wasOn = st.roomLights[zone];
+        st.toggleRoomLight(zone);
+        const zoneName =
+          zone === 'server'
+            ? 'Lampu Zona A (Server & PC)'
+            : zone === 'phones'
+            ? 'Lampu Zona B (Area Telepon)'
+            : 'Lampu Zona C (Aksen Dinding)';
+        showToast(`${zoneName}: ${wasOn ? 'DIMATIKAN (OFF)' : 'DINYALAKAN (ON)'}`);
+        return;
+      }
+
       const dev = HARDWARE_DEVICES.find((d) => d.id === ctrl.deviceId);
       const devName = dev?.shortName || ctrl.deviceId;
       st.selectDevice(ctrl.deviceId, true);
@@ -590,6 +648,53 @@ export const LabCanvas3D: React.FC = () => {
           showToast('PC Billing: Login Portal Billing (@fachrunhdyt) berhasil');
         } else {
           showToast(`${devName}: Tombol [ENTER] ditekan`);
+        }
+        return;
+      }
+
+      if (ctrl.actionType === 'mobile-call') {
+        audioEngine.playMechanicalClick(true);
+        const trace = st.simulateIncomingTrunkCall(
+          'SIP',
+          st.externalHandphoneCaller,
+          st.externalHandphoneDialedDid,
+          false
+        );
+        showToast(
+          trace.outcome === 'Ringing'
+            ? `Handphone (${st.externalHandphoneCaller}) memanggil DID ${st.externalHandphoneDialedDid}!`
+            : `Handphone → ${st.externalHandphoneDialedDid}: ${trace.outcome}`
+        );
+        return;
+      }
+
+      if (ctrl.actionType === 'mobile-answer') {
+        audioEngine.playMechanicalClick(true);
+        const ringingMobileCall = st.activeCalls.find(
+          (c) => c.status === 'ringing' && !!c.mobileRingingNumber
+        );
+        if (ringingMobileCall) {
+          st.mobileAnswerCall(ringingMobileCall.id);
+          showToast(`Handphone One-Number (${ringingMobileCall.mobileRingingNumber}) menjawab panggilan!`);
+        } else {
+          showToast('Tidak ada panggilan One-Number yang berdering di Handphone');
+        }
+        return;
+      }
+
+      if (ctrl.actionType === 'mobile-hangup') {
+        audioEngine.playMechanicalClick(true);
+        const extCall = st.activeCalls.find(
+          (c) =>
+            c.callerNumber === st.externalHandphoneCaller ||
+            c.type === 'external-in' ||
+            !!c.mobileRingingNumber
+        );
+        if (extCall) {
+          st.hangupCallById(extCall.id);
+          showToast(`Handphone: Panggilan (${extCall.callerNumber} → ${extCall.calleeNumber}) ditutup`);
+        } else {
+          showToast('Handphone standby — tidak ada panggilan eksternal aktif');
         }
         return;
       }
@@ -908,7 +1013,7 @@ export const LabCanvas3D: React.FC = () => {
         lastVrMode = state.vrMode;
         controls.enabled = !state.vrMode;
         if (state.vrMode) {
-          camera.position.set(0, 2.2, 0.2);
+          camera.position.set(0, 1.9, 2.2);
           vrYaw = 0;
           vrPitch = -0.1;
           transitioning = false;
@@ -937,6 +1042,9 @@ export const LabCanvas3D: React.FC = () => {
             transitioning = false;
           }
         }
+        camera.position.x = THREE.MathUtils.clamp(camera.position.x, -15.1, 15.1);
+        camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.65, 6.38);
+        camera.position.z = THREE.MathUtils.clamp(camera.position.z, -4.1, 16.6);
         const lx = Math.sin(vrYaw) * Math.cos(vrPitch);
         const ly = Math.sin(vrPitch);
         const lz = -Math.cos(vrYaw) * Math.cos(vrPitch);
@@ -958,7 +1066,58 @@ export const LabCanvas3D: React.FC = () => {
           }
         }
         controls.update();
+        // Keep camera strictly inside the spacious lab room walls and below ceiling beams
+        camera.position.x = THREE.MathUtils.clamp(camera.position.x, -15.1, 15.1);
+        camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.65, 6.38);
+        camera.position.z = THREE.MathUtils.clamp(camera.position.z, -4.1, 16.6);
       }
+
+      // Dynamic Indoor Room Lighting (3 Switchable Zones: Server, Phones, Accent)
+      const { server: srvLightOn, phones: phLightOn, accent: accLightOn } = state.roomLights;
+      const srvLightTarget = srvLightOn ? 24 : 0;
+      const phLightTarget = phLightOn ? 24 : 0;
+      const accLightTarget = accLightOn ? 12 : 0;
+
+      for (let i = 0; i < zoneLights.server.length; i++) {
+        zoneLights.server[i].intensity = THREE.MathUtils.damp(zoneLights.server[i].intensity, srvLightTarget, 12, dt);
+      }
+      for (let i = 0; i < zoneLights.phones.length; i++) {
+        zoneLights.phones[i].intensity = THREE.MathUtils.damp(zoneLights.phones[i].intensity, phLightTarget, 12, dt);
+      }
+      for (let i = 0; i < zoneLights.accent.length; i++) {
+        zoneLights.accent[i].intensity = THREE.MathUtils.damp(zoneLights.accent[i].intensity, accLightTarget, 12, dt);
+      }
+
+      const srvSwitchHex = srvLightOn ? 0x10b981 : 0xf59e0b;
+      const phSwitchHex = phLightOn ? 0x10b981 : 0xf59e0b;
+      const accSwitchHex = accLightOn ? 0x10b981 : 0xf59e0b;
+      for (let i = 0; i < switchLedMats.server.length; i++) {
+        const m = switchLedMats.server[i];
+        m.color.setHex(srvSwitchHex);
+        m.emissive.setHex(srvSwitchHex);
+        m.emissiveIntensity = srvLightOn ? 1.0 : 0.42;
+      }
+      for (let i = 0; i < switchLedMats.phones.length; i++) {
+        const m = switchLedMats.phones[i];
+        m.color.setHex(phSwitchHex);
+        m.emissive.setHex(phSwitchHex);
+        m.emissiveIntensity = phLightOn ? 1.0 : 0.42;
+      }
+      for (let i = 0; i < switchLedMats.accent.length; i++) {
+        const m = switchLedMats.accent[i];
+        m.color.setHex(accSwitchHex);
+        m.emissive.setHex(accSwitchHex);
+        m.emissiveIntensity = accLightOn ? 1.0 : 0.42;
+      }
+
+      const targetHemi = srvLightOn || phLightOn ? 0.52 : accLightOn ? 0.26 : 0.15;
+      const targetKey = srvLightOn && phLightOn ? 0.68 : srvLightOn || phLightOn ? 0.38 : 0.06;
+      const targetEnv = srvLightOn || phLightOn ? 0.38 : accLightOn ? 0.2 : 0.11;
+      const targetRim = accLightOn ? 0.26 : 0.12;
+      hemiLight.intensity = THREE.MathUtils.damp(hemiLight.intensity, targetHemi, 8, dt);
+      keyLight.intensity = THREE.MathUtils.damp(keyLight.intensity, targetKey, 8, dt);
+      scene.environmentIntensity = THREE.MathUtils.damp(scene.environmentIntensity, targetEnv, 8, dt);
+      rimLight.intensity = THREE.MathUtils.damp(rimLight.intensity, targetRim, 8, dt);
 
       // Sync reference-cached Maps & Reachability ONLY when store slices change (zero per-frame GC!)
       if (state.activeCalls !== cachedActiveCallsRef) {
@@ -1118,6 +1277,64 @@ export const LabCanvas3D: React.FC = () => {
           }
         }
 
+        // Live Synchronized 3D Handphone OLED Screen (External PSTN & One-Number Simulator)
+        let isMobileRinging = false;
+        if (rig.mobileScreen) {
+          const signalUp = isSipTrunkLinkOperational(state);
+          const extActive = state.activeCalls.find(
+            (c) =>
+              c.callerNumber === state.externalHandphoneCaller ||
+              c.type === 'external-in' ||
+              !!c.mobileRingingNumber
+          );
+          const lastTrace = state.trunkTraces[0];
+          const recentBlocked =
+            !extActive &&
+            lastTrace &&
+            lastTrace.outcome === 'Rejected (Blacklist)' &&
+            lastTrace.callerNumber === state.externalHandphoneCaller;
+          let callState: 'idle' | 'ringing-out' | 'ringing-in' | 'connected' | 'blocked' = 'idle';
+          let remoteInfo = signalUp
+            ? 'Siap uji DID SIP Trunk & Blacklist'
+            : 'Jalur SIP Trunk PABX belum UP';
+          if (extActive) {
+            if (extActive.status === 'connected') {
+              callState = 'connected';
+              remoteInfo = `Terhubung: ${extActive.calleeName} (${extActive.connectedExtension || extActive.calleeNumber})`;
+            } else if (extActive.mobileRingingNumber && extActive.type === 'internal') {
+              callState = 'ringing-in';
+              remoteInfo = `One-Number dari Ext ${extActive.callerNumber}`;
+              isMobileRinging = true;
+            } else {
+              callState = 'ringing-out';
+              remoteInfo = `Dering tujuan: Ext ${extActive.calleeNumber}`;
+              isMobileRinging = true;
+            }
+          } else if (recentBlocked) {
+            callState = 'blocked';
+            remoteInfo = 'Ditolak oleh Blacklist WBM PABX';
+          }
+          const hhmm = cachedTimeStr.replace(' ', ':');
+          const mobKey = `${hhmm}|${signalUp ? 1 : 0}|${state.externalHandphoneCaller}|${state.externalHandphoneDialedDid}|${callState}|${remoteInfo}`;
+          if (rig.mobileScreen.lastKey !== mobKey) {
+            rig.mobileScreen.lastKey = mobKey;
+            drawMobileHandphoneScreen(
+              rig.mobileScreen.ctx,
+              rig.mobileScreen.canvas.width,
+              rig.mobileScreen.canvas.height,
+              {
+                timeStr: hhmm,
+                signalUp,
+                callerNumber: state.externalHandphoneCaller,
+                dialedDid: state.externalHandphoneDialedDid,
+                callState,
+                remoteInfo,
+              }
+            );
+            rig.mobileScreen.texture.needsUpdate = true;
+          }
+        }
+
         // Live Synchronized 3D Laptop Displays (mirrors right-hand WBM, Attendant, and Billing panels 1:1)
         if (rig.laptopScreen && powered) {
           const ls = rig.laptopScreen;
@@ -1239,6 +1456,9 @@ export const LabCanvas3D: React.FC = () => {
           if (rig.phoneLcd) {
             rig.screenMat.emissiveIntensity = powered ? (isRinging ? 0.56 : 0.44) : 0.0;
             rig.screenMat.color.setHex(powered ? 0x889485 : 0x3b4239);
+          } else if (rig.mobileScreen) {
+            rig.screenMat.emissiveIntensity = isMobileRinging ? 0.58 : 0.46;
+            rig.screenMat.color.setHex(0xffffff);
           } else {
             rig.screenMat.emissiveIntensity = powered ? 0.68 : 0.0;
             rig.screenMat.color.setHex(powered ? 0x1a1f28 : 0x0b0e13);
@@ -1250,8 +1470,9 @@ export const LabCanvas3D: React.FC = () => {
         rig.selectRing.visible = state.selectedDeviceId === rig.deviceId;
 
         if (rig.ringHalo) {
-          rig.ringHalo.visible = isRinging;
-          if (isRinging) {
+          const haloActive = isRinging || isMobileRinging;
+          rig.ringHalo.visible = haloActive;
+          if (haloActive) {
             const s = 1.0 + 0.14 * Math.sin(now * 0.015);
             rig.ringHalo.scale.set(s, s, 1);
           }
@@ -1265,9 +1486,12 @@ export const LabCanvas3D: React.FC = () => {
         const hovered = hoveredControl === ctrl;
 
         if (ctrl.pressAxis === 'rotX') {
-          const devPowered = isDevicePowered(ctrl.deviceId, state.power);
-          const baseTilt = devPowered ? 0.26 : -0.26;
-          const pressNudge = pressed ? (devPowered ? -0.16 : 0.16) : 0;
+          const isRoomSwitch = ctrl.actionType === 'room-light-toggle';
+          const switchOn = isRoomSwitch
+            ? !!state.roomLights[(ctrl.payload || 'server') as RoomLightZone]
+            : isDevicePowered(ctrl.deviceId, state.power);
+          const baseTilt = isRoomSwitch ? (switchOn ? -0.24 : 0.24) : switchOn ? 0.26 : -0.26;
+          const pressNudge = pressed ? (baseTilt > 0 ? -0.16 : 0.16) : 0;
           ctrl.currentOffset = THREE.MathUtils.damp(ctrl.currentOffset, baseTilt + pressNudge, 24, dt);
           ctrl.mesh.rotation.x = ctrl.restValue + ctrl.currentOffset;
         } else {
@@ -1286,7 +1510,36 @@ export const LabCanvas3D: React.FC = () => {
         }
 
         if (ctrl.highlightMat) {
-          if (pressed) {
+          if (ctrl.actionType === 'room-light-toggle') {
+            const zoneOn = !!state.roomLights[(ctrl.payload || 'server') as RoomLightZone];
+            if (ctrl.baseEmissiveIntensity > 0) {
+              const restIntensity = zoneOn ? ctrl.baseEmissiveIntensity : 0.03;
+              if (pressed) {
+                ctrl.highlightMat.emissive.setHex(0x38bdf8);
+                ctrl.highlightMat.emissiveIntensity = 0.55;
+              } else if (hovered) {
+                ctrl.highlightMat.emissive.setHex(0x38bdf8);
+                ctrl.highlightMat.emissiveIntensity = zoneOn ? 1.0 : 0.25;
+              } else {
+                ctrl.highlightMat.emissive.setHex(ctrl.baseEmissiveHex);
+                ctrl.highlightMat.emissiveIntensity = THREE.MathUtils.damp(
+                  ctrl.highlightMat.emissiveIntensity,
+                  restIntensity,
+                  12,
+                  dt
+                );
+              }
+            } else if (pressed) {
+              ctrl.highlightMat.emissive.setHex(0x38bdf8);
+              ctrl.highlightMat.emissiveIntensity = 0.42;
+            } else if (hovered) {
+              ctrl.highlightMat.emissive.setHex(0x38bdf8);
+              ctrl.highlightMat.emissiveIntensity = 0.2;
+            } else {
+              ctrl.highlightMat.emissive.setHex(0x000000);
+              ctrl.highlightMat.emissiveIntensity = 0;
+            }
+          } else if (pressed) {
             ctrl.highlightMat.emissive.setHex(0x38bdf8);
             ctrl.highlightMat.emissiveIntensity = 0.42;
           } else if (hovered) {

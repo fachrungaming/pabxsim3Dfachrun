@@ -16,6 +16,13 @@ export interface LaptopScreenSurface {
   lastKey: string;
 }
 
+export interface MobileScreenSurface {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  texture: THREE.CanvasTexture;
+  lastKey: string;
+}
+
 export type InteractiveControlAction =
   | 'phone-digit'
   | 'phone-ok'
@@ -31,7 +38,11 @@ export type InteractiveControlAction =
   | 'power-toggle'
   | 'pabx-sync'
   | 'laptop-key'
-  | 'laptop-enter';
+  | 'laptop-enter'
+  | 'mobile-call'
+  | 'mobile-answer'
+  | 'mobile-hangup'
+  | 'room-light-toggle';
 
 export interface InteractiveControl {
   id: string;
@@ -62,6 +73,7 @@ export interface DeviceMeshRig {
   screenOnTexture?: THREE.CanvasTexture;
   laptopScreen?: LaptopScreenSurface;
   phoneLcd?: PhoneLcdSurface;
+  mobileScreen?: MobileScreenSurface;
   handsetMesh?: THREE.Mesh;
   hookSwitchMesh?: THREE.Mesh;
   restingCoilMesh?: THREE.Mesh;
@@ -114,9 +126,172 @@ export function createFloorTexture(maxAniso: number): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(8, 6);
+  tex.repeat.set(14, 10);
   tex.anisotropy = maxAniso;
   return tex;
+}
+
+export interface MobileHandphoneScreenData {
+  timeStr: string;
+  signalUp: boolean;
+  callerNumber: string;
+  dialedDid: string;
+  callState: 'idle' | 'ringing-out' | 'ringing-in' | 'connected' | 'blocked';
+  remoteInfo: string;
+}
+
+export function drawMobileHandphoneScreen(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  data: MobileHandphoneScreenData
+): void {
+  // Deep OLED night backdrop (calibrated anti-glare contrast)
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  if (data.callState === 'connected') {
+    bg.addColorStop(0, '#072a24');
+    bg.addColorStop(1, '#09151d');
+  } else if (data.callState === 'ringing-in' || data.callState === 'ringing-out') {
+    bg.addColorStop(0, '#2a1f08');
+    bg.addColorStop(1, '#0d1526');
+  } else if (data.callState === 'blocked') {
+    bg.addColorStop(0, '#330d16');
+    bg.addColorStop(1, '#0f172a');
+  } else {
+    bg.addColorStop(0, '#0f1b33');
+    bg.addColorStop(1, '#090e1a');
+  }
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Top Status Bar
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = 'bold 17px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(data.timeStr, 22, 34);
+
+  // Dynamic Island pill
+  ctx.fillStyle = '#020617';
+  ctx.beginPath();
+  ctx.roundRect(w / 2 - 48, 20, 96, 26, 13);
+  ctx.fill();
+
+  // Carrier & 5G signal bars
+  for (let b = 0; b < 4; b++) {
+    ctx.fillStyle = data.signalUp ? '#34d399' : '#475569';
+    ctx.fillRect(w - 112 + b * 10, 39 - (b + 1) * 4, 6, (b + 1) * 4);
+  }
+  ctx.fillStyle = data.signalUp ? '#34d399' : '#f87171';
+  ctx.font = 'bold 15px monospace';
+  ctx.textAlign = 'right';
+  ctx.fillText(data.signalUp ? '5G' : 'NO', w - 22, 34);
+
+  // Carrier banner
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = 'bold 15px monospace';
+  ctx.fillText('TELKOMSEL · PSTN EKSTERNAL', w / 2, 82);
+
+  // Caller Avatar Circle
+  ctx.fillStyle =
+    data.callState === 'connected'
+      ? '#10b981'
+      : data.callState === 'blocked'
+      ? '#ef4444'
+      : data.callState === 'ringing-in' || data.callState === 'ringing-out'
+      ? '#f59e0b'
+      : '#0284c7';
+  ctx.beginPath();
+  ctx.arc(w / 2, 168, 48, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.fillText('📱', w / 2, 170);
+
+  // State Badge
+  const stateLabel =
+    data.callState === 'connected'
+      ? 'TERHUBUNG KE PABX'
+      : data.callState === 'ringing-in'
+      ? 'DERING MASUK (ONE-NO)'
+      : data.callState === 'ringing-out'
+      ? 'MEMANGGIL DID PABX...'
+      : data.callState === 'blocked'
+      ? 'DIBLOKIR (603 DECLINE)'
+      : 'SIAP PANGGIL EKSTERNAL';
+  ctx.fillStyle =
+    data.callState === 'connected'
+      ? '#34d399'
+      : data.callState === 'blocked'
+      ? '#fca5a5'
+      : data.callState === 'ringing-in' || data.callState === 'ringing-out'
+      ? '#fde047'
+      : '#38bdf8';
+  ctx.font = 'bold 19px monospace';
+  ctx.fillText(stateLabel, w / 2, 246);
+
+  // Caller ID Card
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(24, 276, w - 48, 128, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = 'bold 13px monospace';
+  ctx.fillText('IDENTITAS HANDPHONE (CALLER ID)', 40, 304);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 23px monospace';
+  ctx.fillText(data.callerNumber.slice(0, 18), 40, 336);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '15px sans-serif';
+  ctx.fillText(data.remoteInfo.slice(0, 30), 40, 376);
+
+  // Target DID Box
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.strokeStyle = 'rgba(249, 115, 22, 0.45)';
+  ctx.beginPath();
+  ctx.roundRect(24, 422, w - 48, 116, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#fdba74';
+  ctx.font = 'bold 13px monospace';
+  ctx.fillText('TUJUAN DID SIP TRUNK PABX', 40, 450);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 28px monospace';
+  ctx.fillText(data.dialedDid.slice(0, 16), 40, 492);
+
+  // Bottom Soft Hint matching the 3 hardware dock buttons directly below screen
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillText('GUNAKAN TOMBOL DI BAWAH LAYAR', w / 2, 578);
+
+  const btnLabels = [
+    { x: 76, lbl: 'CALL DID', col: '#10b981' },
+    { x: w / 2, lbl: 'JAWAB', col: '#06b6d4' },
+    { x: w - 76, lbl: 'TUTUP', col: '#ef4444' },
+  ];
+  btnLabels.forEach((b) => {
+    ctx.fillStyle = b.col;
+    ctx.beginPath();
+    ctx.roundRect(b.x - 48, 610, 96, 48, 12);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.fillText(b.lbl, b.x, 635);
+  });
+
+  // Home indicator bar
+  ctx.fillStyle = '#64748b';
+  ctx.beginPath();
+  ctx.roundRect(w / 2 - 58, h - 24, 116, 6, 3);
+  ctx.fill();
 }
 
 export interface LaptopWbmScreenData {
@@ -1960,12 +2135,128 @@ function createFaceplateTexture(title: string, subtitle: string, accent: string,
 
 // === Room Architecture & Static Lab Furniture ===
 
+export interface RoomEnvironmentRig {
+  roomGroup: THREE.Group;
+  floorMesh: THREE.Mesh;
+  roomControls: InteractiveControl[];
+  zoneLights: {
+    server: THREE.PointLight[];
+    phones: THREE.PointLight[];
+    accent: THREE.PointLight[];
+  };
+  lampLensMats: {
+    server: THREE.MeshStandardMaterial[];
+    phones: THREE.MeshStandardMaterial[];
+    accent: THREE.MeshStandardMaterial[];
+  };
+  switchLedMats: {
+    server: THREE.MeshStandardMaterial[];
+    phones: THREE.MeshStandardMaterial[];
+    accent: THREE.MeshStandardMaterial[];
+  };
+}
+
+function createSwitchPlateTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(0, 0, 512, 256);
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, 504, 248);
+
+  // Header strip
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(16, 14, 480, 44);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 24px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('SAKLAR LAMPU RUANGAN LAB', 256, 36);
+
+  // 3 Switch bay labels at top of each gang
+  const labels = ['ZONA A\nSERVER & PC', 'ZONA B\nTELEPON', 'ZONA C\nAKSEN'];
+  const xs = [98, 256, 414];
+  labels.forEach((lbl, idx) => {
+    const [top, sub] = lbl.split('\n');
+    const x = xs[idx];
+    ctx.fillStyle = '#1e293b';
+    ctx.font = 'bold 19px sans-serif';
+    ctx.fillText(top, x, 78);
+    ctx.fillStyle = '#475569';
+    ctx.font = 'bold 14px monospace';
+    ctx.fillText(sub, x, 99);
+    // Recessed switch bay border
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x - 58, 114, 116, 120);
+  });
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
 export function buildLabRoomEnvironment(
   scene: THREE.Scene,
   maxAniso: number
-): { roomGroup: THREE.Group; floorMesh: THREE.Mesh } {
+): RoomEnvironmentRig {
   const roomGroup = new THREE.Group();
   roomGroup.name = 'lab-room';
+
+  const roomControls: InteractiveControl[] = [];
+  const zoneLights: RoomEnvironmentRig['zoneLights'] = { server: [], phones: [], accent: [] };
+  const lampLensMats: RoomEnvironmentRig['lampLensMats'] = { server: [], phones: [], accent: [] };
+  const switchLedMats: RoomEnvironmentRig['switchLedMats'] = { server: [], phones: [], accent: [] };
+
+  const registerRoomControl = (
+    id: string,
+    label: string,
+    mesh: THREE.Object3D,
+    hitMesh: THREE.Mesh,
+    pressAxis: 'y' | 'z' | 'rotX',
+    pressTravel: number,
+    zone: 'server' | 'phones' | 'accent',
+    highlightMat?: THREE.MeshStandardMaterial
+  ) => {
+    const restValue =
+      pressAxis === 'y'
+        ? mesh.position.y
+        : pressAxis === 'z'
+        ? mesh.position.z
+        : mesh.rotation.x;
+    const ctrl: InteractiveControl = {
+      id: `room:${id}`,
+      deviceId: 'lab-room',
+      label,
+      mesh,
+      hitMesh,
+      actionType: 'room-light-toggle',
+      payload: zone,
+      pressAxis,
+      pressTravel,
+      restValue,
+      currentOffset: 0,
+      isDown: false,
+      pulseUntil: 0,
+      highlightMat,
+      baseEmissiveHex: highlightMat ? highlightMat.emissive.getHex() : 0x000000,
+      baseEmissiveIntensity: highlightMat ? highlightMat.emissiveIntensity : 0,
+    };
+    hitMesh.userData.controlRef = ctrl;
+    hitMesh.userData.deviceId = 'lab-room';
+    roomControls.push(ctrl);
+  };
+
+  // Spacious Enclosed Lab Room Footprint: X [-16.0 .. +16.0], Z [-4.65 .. +17.35], Height 6.8m
+  const roomW = 32.0;
+  const roomD = 22.0;
+  const roomH = 6.8;
+  const roomCenterZ = 6.35;
 
   // Anti-static raised floor (y = 0)
   const floorTex = createFloorTexture(maxAniso);
@@ -1973,36 +2264,394 @@ export function buildLabRoomEnvironment(
     map: floorTex,
     roughness: 0.82,
     metalness: 0.04,
-    envMapIntensity: 0.28,
+    envMapIntensity: 0.25,
   });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 22), floorMat);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), floorMat);
   floor.name = 'lab-floor';
   floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0, 0, roomCenterZ);
   floor.receiveShadow = true;
   roomGroup.add(floor);
 
-  // Architectural back wall & subtle side wall panels
+  // Room Wall Materials
   const wallMat = new THREE.MeshStandardMaterial({
-    color: 0x161f30,
-    roughness: 0.92,
+    color: 0x1a2436,
+    roughness: 0.9,
     metalness: 0.04,
-    envMapIntensity: 0.25,
+    envMapIntensity: 0.22,
   });
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(24, 5.4, 0.2), wallMat);
-  backWall.position.set(0, 2.7, -4.65);
-  backWall.receiveShadow = true;
-  roomGroup.add(backWall);
-
-  // Wall header rail strip
   const trimMat = new THREE.MeshStandardMaterial({
     color: 0x334155,
     roughness: 0.55,
     metalness: 0.45,
-    envMapIntensity: 0.4,
+    envMapIntensity: 0.38,
   });
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(24, 0.08, 0.25), trimMat);
-  trim.position.set(0, 4.2, -4.6);
+  const baseboardMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    roughness: 0.72,
+    metalness: 0.25,
+  });
+
+  // Back Wall (z = -4.65, keeps MDF & Cable Tray mounted cleanly)
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, 0.2), wallMat);
+  backWall.position.set(0, roomH / 2, -4.65);
+  backWall.receiveShadow = true;
+  roomGroup.add(backWall);
+
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(roomW, 0.08, 0.24), trimMat);
+  trim.position.set(0, 4.4, -4.58);
   roomGroup.add(trim);
+
+  const backBase = new THREE.Mesh(new THREE.BoxGeometry(roomW, 0.16, 0.24), baseboardMat);
+  backBase.position.set(0, 0.08, -4.58);
+  roomGroup.add(backBase);
+
+  // Lab Room Header Signage above Server Racks
+  const signCanvas = document.createElement('canvas');
+  signCanvas.width = 1024;
+  signCanvas.height = 160;
+  const sctx = signCanvas.getContext('2d')!;
+  sctx.fillStyle = '#0f172a';
+  sctx.fillRect(0, 0, 1024, 160);
+  sctx.strokeStyle = '#38bdf8';
+  sctx.lineWidth = 6;
+  sctx.strokeRect(8, 8, 1008, 144);
+  sctx.fillStyle = '#38bdf8';
+  sctx.fillRect(28, 28, 10, 104);
+  sctx.fillRect(986, 28, 10, 104);
+  sctx.fillStyle = '#f8fafc';
+  sctx.font = 'bold 68px sans-serif';
+  sctx.textAlign = 'center';
+  sctx.textBaseline = 'middle';
+  sctx.fillText('Airport Technology', 512, 82);
+
+  const signTex = new THREE.CanvasTexture(signCanvas);
+  signTex.colorSpace = THREE.SRGBColorSpace;
+  signTex.anisotropy = maxAniso;
+
+  const signBoard = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.6, 1.15),
+    new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.48, metalness: 0.2 })
+  );
+  signBoard.position.set(-1.8, 5.15, -4.53);
+  roomGroup.add(signBoard);
+
+  // Left Wall (x = -16.0) + Cable Dado + Frosted Observation Windows
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, roomH, roomD), wallMat);
+  leftWall.position.set(-16.0, roomH / 2, roomCenterZ);
+  leftWall.receiveShadow = true;
+  roomGroup.add(leftWall);
+
+  const leftTrim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, roomD), trimMat);
+  leftTrim.position.set(-15.95, 1.15, roomCenterZ);
+  roomGroup.add(leftTrim);
+
+  const leftBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, roomD), baseboardMat);
+  leftBase.position.set(-15.95, 0.08, roomCenterZ);
+  roomGroup.add(leftBase);
+
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x1e3a5f,
+    emissive: 0x0f1f38,
+    emissiveIntensity: 0.24,
+    roughness: 0.68,
+    metalness: 0.12,
+    envMapIntensity: 0.18,
+  });
+  [-0.4, 6.2, 12.6].forEach((wz) => {
+    const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.7, 3.9), trimMat);
+    winFrame.position.set(-15.88, 2.7, wz);
+    roomGroup.add(winFrame);
+    const winPane = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.52, 3.72), glassMat);
+    winPane.position.set(-15.87, 2.7, wz);
+    roomGroup.add(winPane);
+  });
+
+  // Right Wall (x = +16.0) + Cable Dado + Lab Entrance Door
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, roomH, roomD), wallMat);
+  rightWall.position.set(16.0, roomH / 2, roomCenterZ);
+  rightWall.receiveShadow = true;
+  roomGroup.add(rightWall);
+
+  const rightTrim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, roomD), trimMat);
+  rightTrim.position.set(15.95, 1.15, roomCenterZ);
+  roomGroup.add(rightTrim);
+
+  const rightBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, roomD), baseboardMat);
+  rightBase.position.set(15.95, 0.08, roomCenterZ);
+  roomGroup.add(rightBase);
+
+  // Framed Lab Glass Door on Right Wall (z = 12.6)
+  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.8, 1.75), trimMat);
+  doorFrame.position.set(15.88, 1.4, 12.6);
+  roomGroup.add(doorFrame);
+  const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.65, 1.58), baseboardMat);
+  doorLeaf.position.set(15.87, 1.33, 12.6);
+  roomGroup.add(doorLeaf);
+  const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.35, 0.9), glassMat);
+  doorGlass.position.set(15.86, 1.78, 12.6);
+  roomGroup.add(doorGlass);
+  const doorHandle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.45, 0.05), trimMat);
+  doorHandle.position.set(15.78, 1.24, 12.02);
+  roomGroup.add(doorHandle);
+
+  // Front Entrance Wall behind Camera (z = +17.35) so 360°/VR & backward views stay indoors
+  const frontWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, 0.2), wallMat);
+  frontWall.position.set(0, roomH / 2, 17.35);
+  frontWall.receiveShadow = true;
+  roomGroup.add(frontWall);
+
+  const frontBase = new THREE.Mesh(new THREE.BoxGeometry(roomW, 0.16, 0.24), baseboardMat);
+  frontBase.position.set(0, 0.08, 17.28);
+  roomGroup.add(frontBase);
+
+  const frontDoorFrame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.9, 0.12), trimMat);
+  frontDoorFrame.position.set(0.4, 1.45, 17.24);
+  roomGroup.add(frontDoorFrame);
+  const frontDoorGlass = new THREE.Mesh(new THREE.BoxGeometry(2.85, 2.7, 0.14), glassMat);
+  frontDoorGlass.position.set(0.4, 1.36, 17.23);
+  roomGroup.add(frontDoorGlass);
+
+  // Acoustic Ceiling (y = 6.8, castShadow = false so room keyLight stays clean) + Structural Beams
+  const ceilingMat = new THREE.MeshStandardMaterial({
+    color: 0x1b2538,
+    roughness: 0.92,
+    metalness: 0.05,
+    envMapIntensity: 0.18,
+  });
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), ceilingMat);
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.set(0, roomH, roomCenterZ);
+  ceiling.castShadow = false;
+  ceiling.receiveShadow = false;
+  roomGroup.add(ceiling);
+
+  const beamMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    roughness: 0.65,
+    metalness: 0.45,
+  });
+  [-1.6, 3.6, 8.8, 14.0].forEach((bz) => {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(roomW, 0.16, 0.24), beamMat);
+    beam.position.set(0, roomH - 0.08, bz);
+    roomGroup.add(beam);
+  });
+
+  // === Interactive Ceiling LED Panel Lamps (Zona A: Server/PC, Zona B: Telepon) ===
+  const addCeilingLamp = (
+    id: string,
+    cx: number,
+    cz: number,
+    zone: 'server' | 'phones',
+    zoneLabel: string
+  ) => {
+    const lamp = new THREE.Group();
+    lamp.position.set(cx, roomH - 0.05, cz);
+
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.07, 0.72), trimMat);
+    lamp.add(frame);
+
+    const lensMat = new THREE.MeshStandardMaterial({
+      color: zone === 'server' ? 0xe2e8f0 : 0xfef3c7,
+      emissive: zone === 'server' ? 0xf8fafc : 0xfef08a,
+      emissiveIntensity: 0.9,
+      roughness: 0.65,
+      metalness: 0.0,
+      envMapIntensity: 0.1,
+    });
+    lampLensMats[zone].push(lensMat);
+
+    const lens = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.04, 0.58), lensMat);
+    lens.position.y = -0.032;
+    lamp.add(lens);
+
+    roomGroup.add(lamp);
+    registerRoomControl(
+      id,
+      `Lampu Plafon ${zoneLabel} · Klik untuk On/Off`,
+      lamp,
+      lens,
+      'y',
+      0.015,
+      zone,
+      lensMat
+    );
+  };
+
+  // Zona A Lamps (Server Racks, PCs & Handphone)
+  [
+    [-5.8, -0.6],
+    [5.8, -0.6],
+    [-5.8, 1.8],
+    [5.8, 1.8],
+  ].forEach(([lx, lz], i) => {
+    addCeilingLamp(`lamp-srv-${i}`, lx, lz, 'server', 'Zona A (Server & PC)');
+  });
+  const srvLightL = new THREE.PointLight(0xf1f5f9, 24, 30, 1.5);
+  srvLightL.position.set(-5.2, 6.1, 0.6);
+  const srvLightR = new THREE.PointLight(0xf1f5f9, 24, 30, 1.5);
+  srvLightR.position.set(5.4, 6.1, 0.6);
+  roomGroup.add(srvLightL, srvLightR);
+  zoneLights.server.push(srvLightL, srvLightR);
+
+  // Zona B Lamps (Row 1, Row 2 Telephones & Open Walkway)
+  [
+    [-5.8, 5.2],
+    [5.8, 5.2],
+    [-5.8, 10.4],
+    [5.8, 10.4],
+  ].forEach(([lx, lz], i) => {
+    addCeilingLamp(`lamp-ph-${i}`, lx, lz, 'phones', 'Zona B (Area Telepon)');
+  });
+  const phLightL = new THREE.PointLight(0xfffbeb, 24, 32, 1.5);
+  phLightL.position.set(-5.2, 6.1, 7.8);
+  const phLightR = new THREE.PointLight(0xfffbeb, 24, 32, 1.5);
+  phLightR.position.set(5.4, 6.1, 7.8);
+  roomGroup.add(phLightL, phLightR);
+  zoneLights.phones.push(phLightL, phLightR);
+
+  // Zona C: Architectural Wall Sconces (Left, Right & Back Wall Rack Accent)
+  const addWallSconce = (
+    id: string,
+    x: number,
+    y: number,
+    z: number,
+    rotY: number,
+    horizontal = false
+  ) => {
+    const sconce = new THREE.Group();
+    sconce.position.set(x, y, z);
+    sconce.rotation.y = rotY;
+
+    const housing = new THREE.Mesh(
+      new THREE.BoxGeometry(horizontal ? 3.6 : 0.18, horizontal ? 0.12 : 0.72, 0.1),
+      trimMat
+    );
+    sconce.add(housing);
+
+    const lensMat = new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.92,
+      roughness: 0.5,
+      metalness: 0.0,
+    });
+    lampLensMats.accent.push(lensMat);
+
+    const lens = new THREE.Mesh(
+      new THREE.BoxGeometry(horizontal ? 3.45 : 0.12, horizontal ? 0.08 : 0.6, 0.12),
+      lensMat
+    );
+    lens.position.z = 0.025;
+    sconce.add(lens);
+
+    roomGroup.add(sconce);
+    registerRoomControl(
+      id,
+      'Lampu Aksen Dinding (Zona C) · Klik untuk On/Off',
+      sconce,
+      lens,
+      'z',
+      -0.01,
+      'accent',
+      lensMat
+    );
+  };
+
+  addWallSconce('sconce-l1', -15.86, 3.35, -1.6, Math.PI / 2);
+  addWallSconce('sconce-l2', -15.86, 3.35, 3.2, Math.PI / 2);
+  addWallSconce('sconce-l3', -15.86, 3.35, 9.4, Math.PI / 2);
+  addWallSconce('sconce-r1', 15.86, 3.35, -1.6, -Math.PI / 2);
+  addWallSconce('sconce-r2', 15.86, 3.35, 7.6, -Math.PI / 2);
+  addWallSconce('sconce-back', -1.8, 4.46, -4.52, 0, true);
+
+  const accLightL = new THREE.PointLight(0x38bdf8, 12, 24, 1.5);
+  accLightL.position.set(-13.4, 3.4, 5.2);
+  const accLightR = new THREE.PointLight(0x38bdf8, 12, 24, 1.5);
+  accLightR.position.set(13.4, 3.4, 5.2);
+  roomGroup.add(accLightL, accLightR);
+  zoneLights.accent.push(accLightL, accLightR);
+
+  // === 3 Synchronized 3-Gang Interactive Wall Light Switch Panels ===
+  const switchPlateTex = createSwitchPlateTexture(maxAniso);
+  const switchPlateMat = new THREE.MeshStandardMaterial({
+    map: switchPlateTex,
+    roughness: 0.45,
+    metalness: 0.18,
+  });
+  const switchFrameMat = new THREE.MeshStandardMaterial({
+    color: 0x334155,
+    roughness: 0.5,
+    metalness: 0.5,
+  });
+
+  const buildWallSwitchPanel = (
+    panelId: string,
+    x: number,
+    y: number,
+    z: number,
+    rotY: number
+  ) => {
+    const panel = new THREE.Group();
+    panel.position.set(x, y, z);
+    panel.rotation.y = rotY;
+
+    const backBox = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.48, 0.05), switchFrameMat);
+    panel.add(backBox);
+
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.43), switchPlateMat);
+    plate.position.z = 0.027;
+    panel.add(plate);
+
+    const gangs: { zone: 'server' | 'phones' | 'accent'; xs: number; title: string }[] = [
+      { zone: 'server', xs: -0.265, title: 'Saklar Lampu Zona A (Server & PC)' },
+      { zone: 'phones', xs: 0.0, title: 'Saklar Lampu Zona B (Area Telepon)' },
+      { zone: 'accent', xs: 0.265, title: 'Saklar Lampu Zona C (Aksen Dinding)' },
+    ];
+
+    gangs.forEach((g) => {
+      const rockerPivot = new THREE.Group();
+      rockerPivot.position.set(g.xs, -0.055, 0.036);
+      panel.add(rockerPivot);
+
+      const rockerMat = new THREE.MeshStandardMaterial({
+        color: 0xf1f5f9,
+        roughness: 0.38,
+        metalness: 0.12,
+      });
+      const rockerMesh = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.185, 0.038), rockerMat);
+      rockerPivot.add(rockerMesh);
+
+      const ledMat = new THREE.MeshStandardMaterial({
+        color: 0x10b981,
+        emissive: 0x10b981,
+        emissiveIntensity: 1.0,
+        roughness: 0.25,
+      });
+      switchLedMats[g.zone].push(ledMat);
+      const ledBar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.02, 0.012), ledMat);
+      ledBar.position.set(0, 0.058, 0.021);
+      rockerPivot.add(ledBar);
+
+      registerRoomControl(
+        `${panelId}-${g.zone}`,
+        `${g.title} · Klik untuk Saklar`,
+        rockerPivot,
+        rockerMesh,
+        'rotX',
+        0.35,
+        g.zone,
+        rockerMat
+      );
+    });
+
+    roomGroup.add(panel);
+  };
+
+  // Back-Right Wall Panel (immediately visible from default room view!), Right Wall Panel, Left Wall Panel
+  buildWallSwitchPanel('sw-back', 11.4, 1.78, -4.52, 0);
+  buildWallSwitchPanel('sw-right', 15.86, 1.65, 5.2, -Math.PI / 2);
+  buildWallSwitchPanel('sw-left', -15.86, 1.65, 5.2, Math.PI / 2);
 
   // Two 19-inch Enterprise Server Racks (Left: PABX Rack, Center: Switch Rack)
   const buildServerRack = (cx: number, cz: number, label: string) => {
@@ -2140,11 +2789,13 @@ export function buildLabRoomEnvironment(
   };
 
   // Mid Workbench (3 PC Workstations)
-  buildBench(-0.8, 0.7, 11.4, 1.75);
-  // Front Endpoint Workbench Row 1 (6 Existing Telephones)
-  buildBench(0.5, 3.7, 14.4, 1.45);
-  // Front Endpoint Workbench Row 2 (6 New Unconfigured Telephones in Front)
-  buildBench(0.5, 6.2, 14.4, 1.45);
+  buildBench(-0.8, 0.55, 11.4, 1.75);
+  // Dedicated Side Desk for External Handphone (clear 1.3m aisle from PC bench)
+  buildBench(7.4, 0.55, 2.4, 1.65);
+  // Front Endpoint Workbench Row 1 (6 Existing Telephones, 2.1m clear aisle from Mid Bench)
+  buildBench(0.5, 4.25, 15.2, 1.45);
+  // Front Endpoint Workbench Row 2 (6 New Unconfigured Telephones, 2.25m clear aisle from Row 1)
+  buildBench(0.5, 7.95, 15.2, 1.45);
 
   // Cable tray overhead bridge between racks and MDF
   const trayMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.7 });
@@ -2153,7 +2804,14 @@ export function buildLabRoomEnvironment(
   roomGroup.add(tray);
 
   scene.add(roomGroup);
-  return { roomGroup, floorMesh: floor };
+  return {
+    roomGroup,
+    floorMesh: floor,
+    roomControls,
+    zoneLights,
+    lampLensMats,
+    switchLedMats,
+  };
 }
 
 // === Composite Procedural Hardware Models (3-12 distinct parts per device) ===
@@ -2170,6 +2828,7 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
   const interactiveControls: InteractiveControl[] = [];
   let screenMat: THREE.MeshStandardMaterial | undefined;
   let screenOnTexture: THREE.CanvasTexture | undefined;
+  let mobileScreen: MobileScreenSurface | undefined;
   let keyboardMat: THREE.MeshStandardMaterial | undefined;
   let ringHalo: THREE.Mesh | undefined;
   let hookSwitchMesh: THREE.Mesh | undefined;
@@ -3204,6 +3863,150 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
 
     const port = device.ports[0];
     portAnchors.set(port.id, new THREE.Vector3(0, 0.08, -0.41));
+  } else if (device.category === 'mobile-handphone') {
+    hitSize = [0.76, 1.05, 0.72];
+    selectRadius = 0.54;
+    labelOffset = new THREE.Vector3(0, 1.12, 0);
+
+    // Brushed aluminum smartphone desk dock stand
+    const dockBase = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 0.52), brushedMetal);
+    dockBase.position.set(0, 0.02, 0.04);
+    dockBase.castShadow = true;
+    dockBase.receiveShadow = true;
+    group.add(dockBase);
+
+    const dockBackProp = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.05), darkChassis);
+    dockBackProp.position.set(0, 0.22, -0.11);
+    dockBackProp.rotation.x = -0.34;
+    dockBackProp.castShadow = true;
+    group.add(dockBackProp);
+
+    // Angled smartphone body resting on the cradle
+    const phoneGroup = new THREE.Group();
+    phoneGroup.position.set(0, 0.48, 0.01);
+    phoneGroup.rotation.x = -0.34;
+    group.add(phoneGroup);
+
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      roughness: 0.36,
+      metalness: 0.72,
+      envMapIntensity: 0.48,
+    });
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.88, 0.044), frameMat);
+    chassis.castShadow = true;
+    phoneGroup.add(chassis);
+
+    // Front glass bezel
+    const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.85, 0.008), mattePlastic);
+    frontGlass.position.set(0, 0, 0.022);
+    phoneGroup.add(frontGlass);
+
+    // Rear camera island + 3 lenses (for 360° / back view fidelity)
+    const camBump = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.018), darkChassis);
+    camBump.position.set(-0.11, 0.28, -0.028);
+    phoneGroup.add(camBump);
+    const lensMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.25, metalness: 0.8 });
+    [-0.055, 0.0, 0.055].forEach((ly) => {
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.01, 14), lensMat);
+      lens.rotation.x = Math.PI / 2;
+      lens.position.set(-0.12, 0.28 + ly, -0.039);
+      phoneGroup.add(lens);
+    });
+
+    // Side power & volume keys
+    const sideBtn = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.11, 0.014), silverAccent);
+    sideBtn.position.set(0.234, 0.1, 0);
+    phoneGroup.add(sideBtn);
+
+    // Live Dynamic OLED Display (384x768 anti-glare)
+    const mobCanvas = document.createElement('canvas');
+    mobCanvas.width = 384;
+    mobCanvas.height = 768;
+    const mobCtx = mobCanvas.getContext('2d')!;
+    drawMobileHandphoneScreen(mobCtx, 384, 768, {
+      timeStr: '13:15',
+      signalUp: true,
+      callerNumber: '+628114400123',
+      dialedDid: '04113605100',
+      callState: 'idle',
+      remoteInfo: 'Siap uji DID SIP Trunk & Blacklist',
+    });
+    const mobTex = new THREE.CanvasTexture(mobCanvas);
+    mobTex.colorSpace = THREE.SRGBColorSpace;
+    mobTex.anisotropy = maxAniso;
+    screenOnTexture = mobTex;
+    mobileScreen = {
+      canvas: mobCanvas,
+      ctx: mobCtx,
+      texture: mobTex,
+      lastKey: '',
+    };
+    screenMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: mobTex,
+      emissive: 0xffffff,
+      emissiveMap: mobTex,
+      emissiveIntensity: 0.48,
+      roughness: 0.78,
+      metalness: 0.0,
+      envMapIntensity: 0.08,
+    });
+    const oledPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.8), screenMat);
+    oledPlane.position.set(0, 0, 0.0275);
+    phoneGroup.add(oledPlane);
+
+    // 3 Tactile Interactive Buttons on Dock Front Apron (CALL DID / JAWAB / TUTUP)
+    const addDockButton = (
+      x: number,
+      hex: number,
+      id: string,
+      label: string,
+      actionType: InteractiveControlAction
+    ) => {
+      const btnMat = new THREE.MeshStandardMaterial({
+        color: hex,
+        emissive: hex,
+        emissiveIntensity: 0.25,
+        roughness: 0.42,
+        metalness: 0.15,
+      });
+      const btnMesh = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.036, 0.11), btnMat);
+      btnMesh.position.set(x, 0.048, 0.22);
+      group.add(btnMesh);
+      registerControl(id, label, btnMesh, btnMesh, actionType, 'y', -0.014, undefined, btnMat);
+    };
+
+    addDockButton(
+      -0.165,
+      0x10b981,
+      'mob-call',
+      'Handphone: Panggil DID PABX Eksternal',
+      'mobile-call'
+    );
+    addDockButton(
+      0.0,
+      0x06b6d4,
+      'mob-answer',
+      'Handphone: Jawab Panggilan One-Number',
+      'mobile-answer'
+    );
+    addDockButton(
+      0.165,
+      0xef4444,
+      'mob-hangup',
+      'Handphone: Tutup Panggilan Eksternal',
+      'mobile-hangup'
+    );
+
+    ringHalo = new THREE.Mesh(
+      new THREE.RingGeometry(0.36, 0.45, 32),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })
+    );
+    ringHalo.rotation.x = -Math.PI / 2;
+    ringHalo.position.y = 0.018;
+    ringHalo.visible = false;
+    group.add(ringHalo);
   }
 
   // Selection Indicator Ring on base
@@ -3221,7 +4024,14 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     new THREE.BoxGeometry(...hitSize),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  hitBox.position.y = device.category === 'workstation-pc' ? 0.55 : device.category === 'endpoint-phone' ? 0.2 : 0;
+  hitBox.position.y =
+    device.category === 'workstation-pc'
+      ? 0.55
+      : device.category === 'mobile-handphone'
+      ? 0.45
+      : device.category === 'endpoint-phone'
+      ? 0.2
+      : 0;
   hitBox.userData.deviceId = device.id;
   group.add(hitBox);
 
@@ -3235,6 +4045,7 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     screenOnTexture,
     laptopScreen,
     phoneLcd,
+    mobileScreen,
     handsetMesh,
     hookSwitchMesh,
     restingCoilMesh,

@@ -15,7 +15,8 @@ export type DeviceCategory =
   | 'network-switch'
   | 'passive-mdf'
   | 'workstation-pc'
-  | 'endpoint-phone';
+  | 'endpoint-phone'
+  | 'mobile-handphone';
 
 export type RightPanelTab =
   | 'wbm'

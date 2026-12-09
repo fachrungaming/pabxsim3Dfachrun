@@ -87,6 +87,8 @@ export type SopSimulationPhase =
   | 'call-group-pickup'
   | 'other-features';
 
+export type RoomLightZone = 'server' | 'phones' | 'accent';
+
 interface PbxStoreState {
   // Global UI & Lab Settings
   language: Language;
@@ -109,8 +111,9 @@ interface PbxStoreState {
   sopSimulationSlotId: string;
   sopSimulationPhase: SopSimulationPhase;
 
-  // Hardware Power & Cabling
+  // Hardware Power, Room Lighting & Cabling
   power: Record<PowerGroupId, boolean>;
+  roomLights: Record<RoomLightZone, boolean>;
   cables: CableConnection[];
   packetPulses: PacketPulse[];
   uptimeSeconds: number;
@@ -162,6 +165,8 @@ interface PbxStoreState {
   billingActiveSection: string;
   cdrRecords: CdrRecord[];
   trunkTraces: TrunkTestTrace[];
+  externalHandphoneCaller: string;
+  externalHandphoneDialedDid: string;
 
   // Grader & Telemetry
   telemetry: LabTelemetryFlags;
@@ -191,8 +196,9 @@ interface PbxStoreState {
   setSopSimulationPhase: (phase: SopSimulationPhase) => void;
   closeSopSimulation: () => void;
 
-  // Power & Cabling Actions
+  // Power, Room Lighting & Cabling Actions
   togglePower: (group: PowerGroupId) => void;
+  toggleRoomLight: (zone: RoomLightZone) => void;
   setAllPower: (on: boolean) => void;
   connectCable: (fromPortId: string, toPortId: string, color: CableColorId, type: CableType) => { ok: boolean; msg: string };
   disconnectCable: (cableId: string) => void;
@@ -269,6 +275,9 @@ interface PbxStoreState {
   mobileAnswerCall: (callId: string) => void;
   mobileHangupCall: (callId: string) => void;
   mobileOriginateCall: (mobileNumber: string, targetNumber: string) => void;
+  hangupCallById: (callId: string) => void;
+  setExternalHandphoneCaller: (caller: string) => void;
+  setExternalHandphoneDialedDid: (did: string) => void;
 
   // Attendant Console Actions
   attendantAnswerCall: (callId: string) => void;
@@ -649,6 +658,7 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
   sopSimulationPhase: 'wbm-extension',
 
   power: { ...DEFAULT_POWER },
+  roomLights: { server: true, phones: true, accent: true },
   cables: STANDARD_SLD_CABLES.map((c) => ({ ...c })),
   packetPulses: [],
   uptimeSeconds: 14820,
@@ -718,6 +728,8 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
   billingActiveSection: 'personal-summary',
   cdrRecords: INITIAL_CDR.map((r) => ({ ...r })),
   trunkTraces: [],
+  externalHandphoneCaller: '+628114400123',
+  externalHandphoneDialedDid: '04113605100',
 
   telemetry: { ...DEFAULT_TELEMETRY },
   evaluations: {},
@@ -770,7 +782,11 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
   setSopSimulationPhase: (sopSimulationPhase) => set({ sopSimulationPhase }),
   closeSopSimulation: () => set({ sopSimulationOpen: false }),
 
-  // === Power & Cabling ===
+  // === Power, Room Lighting & Cabling ===
+  toggleRoomLight: (zone) =>
+    set((s) => ({
+      roomLights: { ...s.roomLights, [zone]: !s.roomLights[zone] },
+    })),
   togglePower: (group) => {
     set((s) => {
       const nextPower = { ...s.power, [group]: !s.power[group] };
@@ -2673,6 +2689,40 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
       activeCalls: [...prev.activeCalls, call],
       telemetry: { ...prev.telemetry, testedAdvancedTelephony: true },
       lastCallNotice: `Mobile One-Number (${rule.mobileNumber}) menelepon Ext ${target} dengan identitas Ext ${rule.extension}.`,
+    }));
+  },
+  setExternalHandphoneCaller: (externalHandphoneCaller) => set({ externalHandphoneCaller }),
+  setExternalHandphoneDialedDid: (externalHandphoneDialedDid) => set({ externalHandphoneDialedDid }),
+  hangupCallById: (callId) => {
+    const s = get();
+    const call = s.activeCalls.find((c) => c.id === callId);
+    if (!call) return;
+    audioEngine.stopTone();
+    const ts = nowTimestamp();
+    const dur = call.answeredAt ? Math.max(3, Math.round((Date.now() - call.answeredAt) / 1000)) : 0;
+    const cdr: CdrRecord = {
+      id: `cdr-${Date.now()}`,
+      ...ts,
+      caller: call.callerNumber,
+      callerName: call.callerName,
+      callee: call.connectedExtension || call.mobileRingingNumber || call.calleeNumber,
+      calleeName: call.calleeName,
+      durationSec: dur,
+      callCategory:
+        call.type === 'external-in' || call.type === 'analog-in'
+          ? 'Incoming DID'
+          : call.type === 'external-out'
+          ? 'Local'
+          : call.originRoute === 'mobile'
+          ? 'Mobile'
+          : 'Internal',
+      costIdr: call.type === 'external-out' ? 1200 : 0,
+      status: call.answeredAt ? 'Answered' : 'Missed',
+    };
+    set((prev) => ({
+      activeCalls: prev.activeCalls.filter((c) => c.id !== callId),
+      cdrRecords: [cdr, ...prev.cdrRecords],
+      lastCallNotice: `Panggilan eksternal (${call.callerNumber} → ${call.calleeNumber}) ditutup & tercatat di CDR.`,
     }));
   },
   updateBlfTile: (id, extension, label) =>
