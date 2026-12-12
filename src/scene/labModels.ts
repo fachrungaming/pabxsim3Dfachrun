@@ -1519,68 +1519,204 @@ function createTufKeyboardDeckTexture(maxAniso: number): {
   ctx.fillRect(494, 614, 134, 40);
   ctx.strokeRect(494, 614, 134, 40);
 
-  // LEFT PALMREST: Gomu Gomu no Mi (Purple Swirling Devil Fruit) Sticker (matching front reference!)
+  // LEFT PALMREST: Gomu Gomu no Mi Die-Cut Vinyl Sticker (Sculpted Violet Fruit + T-Curly Olive Stem per Reference)
   ctx.save();
-  ctx.translate(182, 558);
-  // White die-cut backing
+  ctx.translate(184, 560);
+
+  // Helper to draw an Archimedes spiral path
+  const traceSpiral = (
+    cx: number,
+    cy: number,
+    maxR: number,
+    turns: number,
+    rotOffset: number,
+    dir: 1 | -1
+  ) => {
+    ctx.beginPath();
+    const steps = 42;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const r = maxR * (1 - t * 0.86);
+      const a = rotOffset + dir * t * turns * Math.PI * 2;
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+  };
+
+  // Subtle drop shadow under vinyl die-cut sticker
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 4;
+
+  // White die-cut vinyl backing (round bumpy body + T-stem silhouette)
   ctx.fillStyle = '#f8fafc';
-  ctx.beginPath();
-  ctx.ellipse(0, 8, 86, 68, -0.1, 0, Math.PI * 2);
-  ctx.fill();
-  // Stem white backing
   ctx.strokeStyle = '#f8fafc';
-  ctx.lineWidth = 18;
   ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(4, -46);
-  ctx.bezierCurveTo(6, -72, 58, -78, 72, -62);
-  ctx.stroke();
-
-  // Purple fruit body
-  const fruitGrad = ctx.createRadialGradient(-18, -8, 12, 0, 8, 78);
-  fruitGrad.addColorStop(0, '#c4b5fd');
-  fruitGrad.addColorStop(0.65, '#8b5cf6');
-  fruitGrad.addColorStop(1, '#5b21b6');
-  ctx.fillStyle = fruitGrad;
-  ctx.strokeStyle = '#1e1b4b';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.ellipse(0, 8, 76, 58, -0.1, 0, Math.PI * 2);
+  ctx.ellipse(0, 14, 66, 61, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.stroke();
 
-  // Signature Devil Fruit S-swirls
-  ctx.strokeStyle = '#2e1065';
-  ctx.lineWidth = 3.2;
-  const swirls = [
-    [-38, -10],
-    [0, -14],
-    [38, -6],
-    [-42, 22],
-    [-4, 24],
-    [34, 24],
-    [-16, 46],
-    [18, 44],
+  // Stem die-cut white halo
+  ctx.lineWidth = 20;
+  ctx.beginPath();
+  ctx.moveTo(0, -40);
+  ctx.lineTo(0, -64);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-42, -70);
+  ctx.quadraticCurveTo(-8, -62, 24, -74);
+  ctx.bezierCurveTo(50, -84, 62, -62, 48, -50);
+  ctx.bezierCurveTo(38, -42, 26, -54, 34, -63);
+  ctx.stroke();
+  ctx.restore();
+
+  // Round Sculpted Devil Fruit Base with subtle scalloped perimeter lobes
+  ctx.save();
+  ctx.beginPath();
+  const lobes = 12;
+  for (let i = 0; i <= 96; i++) {
+    const a = (i / 96) * Math.PI * 2;
+    const bump = 1 + 0.045 * Math.cos(a * lobes);
+    const rx = Math.cos(a) * 56 * bump;
+    const ry = 14 + Math.sin(a) * 52 * bump;
+    if (i === 0) ctx.moveTo(rx, ry);
+    else ctx.lineTo(rx, ry);
+  }
+  ctx.closePath();
+
+  const fruitGrad = ctx.createRadialGradient(-16, -4, 6, 2, 16, 62);
+  fruitGrad.addColorStop(0, '#9e72db');
+  fruitGrad.addColorStop(0.42, '#784cb5');
+  fruitGrad.addColorStop(0.78, '#532c88');
+  fruitGrad.addColorStop(1, '#311757');
+  ctx.fillStyle = fruitGrad;
+  ctx.fill();
+  ctx.strokeStyle = '#241042';
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+  ctx.clip();
+
+  // Packed interlocking 3D sculpted spirals (deep indigo crevice + raised violet-lavender ridge)
+  const swirlSpec: Array<[number, number, number, number, 1 | -1]> = [
+    [-33, -10, 17, 0.2, 1],
+    [14, -14, 17, 2.2, -1],
+    [-11, 10, 19, 0.8, 1],
+    [35, 11, 16, 1.4, -1],
+    [-40, 26, 16, 2.7, 1],
+    [9, 36, 18, 0.4, -1],
+    [-19, 48, 15, 1.9, 1],
+    [36, 42, 14, 2.9, -1],
+    [-2, -32, 13, 1.1, 1],
   ];
-  swirls.forEach(([sx, sy]) => {
+  swirlSpec.forEach(([sx, sy, sr, rot, dir]) => {
+    // Raised soft highlight halo inside spiral ring
+    const sg = ctx.createRadialGradient(sx - 3, sy - 3, 2, sx, sy, sr);
+    sg.addColorStop(0, 'rgba(182, 142, 232, 0.42)');
+    sg.addColorStop(0.7, 'rgba(116, 72, 176, 0.16)');
+    sg.addColorStop(1, 'rgba(42, 18, 76, 0.32)');
+    ctx.fillStyle = sg;
     ctx.beginPath();
-    ctx.arc(sx, sy, 13, 0, Math.PI * 1.65);
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft bevel highlight groove offset slightly upper-left
+    ctx.strokeStyle = 'rgba(205, 172, 246, 0.55)';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    traceSpiral(sx - 0.9, sy - 0.9, sr * 0.9, 1.7, rot, dir);
     ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(sx, sy, 6, 0.3, Math.PI * 1.9);
+
+    // Deep recessed dark-plum swirl crease
+    ctx.strokeStyle = '#261047';
+    ctx.lineWidth = 2.8;
+    traceSpiral(sx, sy, sr * 0.9, 1.7, rot, dir);
     ctx.stroke();
   });
 
-  // Curly top stem
-  ctx.strokeStyle = '#78716c';
-  ctx.lineWidth = 8;
+  // Top recessed dimple pocket around stem insertion
+  const dimpleGrad = ctx.createRadialGradient(0, -34, 2, 0, -34, 15);
+  dimpleGrad.addColorStop(0, '#1e0b38');
+  dimpleGrad.addColorStop(1, 'rgba(45, 20, 82, 0)');
+  ctx.fillStyle = dimpleGrad;
   ctx.beginPath();
-  ctx.moveTo(4, -46);
-  ctx.bezierCurveTo(6, -70, 56, -76, 68, -60);
+  ctx.ellipse(0, -33, 15, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Iconic Olive-Green T-Shaped Curly Stem (Flared Calyx + Vertical Neck + Cut Left Stump + Right Spiral Curl)
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Flared calyx root inside fruit dimple
+  ctx.fillStyle = '#5c6b24';
+  ctx.strokeStyle = '#2d3610';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-10, -34);
+  ctx.quadraticCurveTo(-4, -39, -3.5, -48);
+  ctx.lineTo(3.5, -48);
+  ctx.quadraticCurveTo(4, -39, 10, -34);
+  ctx.quadraticCurveTo(0, -30, -10, -34);
+  ctx.closePath();
+  ctx.fill();
   ctx.stroke();
-  ctx.strokeStyle = '#1e1b4b';
-  ctx.lineWidth = 2.5;
+
+  // Stem dark outline pass
+  ctx.strokeStyle = '#2c350f';
+  ctx.lineWidth = 10.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -38);
+  ctx.lineTo(0, -64);
   ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-41, -70);
+  ctx.quadraticCurveTo(-8, -61, 24, -74);
+  ctx.bezierCurveTo(49, -84, 62, -62, 48, -50);
+  ctx.bezierCurveTo(38, -42, 26, -54, 34, -63);
+  ctx.stroke();
+
+  // Stem olive-green body fill pass
+  const stemGrad = ctx.createLinearGradient(-42, -80, 52, -48);
+  stemGrad.addColorStop(0, '#8d9e44');
+  stemGrad.addColorStop(0.5, '#6e7e2e');
+  stemGrad.addColorStop(1, '#586721');
+  ctx.strokeStyle = stemGrad;
+  ctx.lineWidth = 7.6;
+  ctx.beginPath();
+  ctx.moveTo(0, -38);
+  ctx.lineTo(0, -64);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-41, -70);
+  ctx.quadraticCurveTo(-8, -61, 24, -74);
+  ctx.bezierCurveTo(49, -84, 62, -62, 48, -50);
+  ctx.bezierCurveTo(38, -42, 26, -54, 34, -63);
+  ctx.stroke();
+
+  // Subtle pale-olive top ridge highlight along T-stem & curl
+  ctx.strokeStyle = 'rgba(196, 214, 114, 0.72)';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(-39, -71.5);
+  ctx.quadraticCurveTo(-8, -63, 24, -75.5);
+  ctx.bezierCurveTo(47, -85, 59, -64, 47, -52);
+  ctx.stroke();
+
+  // Bevel-cut circular wood stump face on left end of T-stem
+  ctx.fillStyle = '#bcc97e';
+  ctx.strokeStyle = '#3f4c16';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(-42, -70, 4.2, 5.4, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
   ctx.restore();
 
   // Small white Office/Windows square sticker next to touchpad
