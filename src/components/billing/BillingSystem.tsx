@@ -12,7 +12,12 @@ import {
   Search,
   Settings,
 } from 'lucide-react';
-import { findCablePath, isDevicePowered, usePbxStore } from '../../store/usePbxStore';
+import {
+  calculateSipTrunkCallBilling,
+  findCablePath,
+  isDevicePowered,
+  usePbxStore,
+} from '../../store/usePbxStore';
 import type { CdrRecord } from '../../types/pbx';
 
 type BillingSection = 'home' | 'calls-history' | 'personal-summary' | 'information';
@@ -22,6 +27,8 @@ export const BillingSystem: React.FC = () => {
   const cables = usePbxStore((s) => s.cables);
   const billingLoggedIn = usePbxStore((s) => s.billingLoggedIn);
   const cdrRecords = usePbxStore((s) => s.cdrRecords);
+  const activeCalls = usePbxStore((s) => s.activeCalls);
+  const uptimeSeconds = usePbxStore((s) => s.uptimeSeconds);
   const setBillingLoggedIn = usePbxStore((s) => s.setBillingLoggedIn);
   const markBillingExported = usePbxStore((s) => s.markBillingExported);
 
@@ -63,6 +70,23 @@ export const BillingSystem: React.FC = () => {
   const totalDuration = filteredCdrs.reduce((acc, r) => acc + r.durationSec, 0);
   const totalCost = filteredCdrs.reduce((acc, r) => acc + r.costIdr, 0);
 
+  const liveSipTrunkBills = useMemo(() => {
+    // Re-evaluated each uptimeSeconds tick while SIP Trunk calls are active
+    void uptimeSeconds;
+    const now = Date.now();
+    return activeCalls
+      .filter((c) => c.originRoute === 'sip-trunk' && c.status === 'connected' && !!c.answeredAt)
+      .map((c) => {
+        const elapsedSec = Math.max(1, Math.round((now - (c.answeredAt || now)) / 1000));
+        const billing = calculateSipTrunkCallBilling(c, elapsedSec);
+        return {
+          call: c,
+          elapsedSec,
+          ...billing,
+        };
+      });
+  }, [activeCalls, uptimeSeconds]);
+
   if (!connected) {
     return (
       <div className="flex h-full flex-col items-center justify-center bg-[#f3f4f6] p-6 text-center text-[#1f2937]">
@@ -89,20 +113,25 @@ export const BillingSystem: React.FC = () => {
   };
 
   const handleExportXlsx = () => {
-    const rows = filteredCdrs.map((r, idx) => ({
-      No: idx + 1,
-      Date: r.dateIso,
-      Time: r.timestamp.split(' ')[1] || '',
-      NoTrunk: r.callCategory === 'Internal' ? 'INT' : 'TRK-01',
-      Extension: r.caller,
-      CallerName: r.callerName,
-      Destination: r.callee,
-      DurationSec: r.durationSec,
-      Category: r.callCategory,
-      Pulse: Math.max(1, Math.ceil(r.durationSec / 60)),
-      TotalBillIDR: r.costIdr,
-      Status: r.status,
-    }));
+    const rows = filteredCdrs.map((r, idx) => {
+      const isPerSec = r.billingMode === 'Per Second' || (r.costIdr > 0 && r.callCategory !== 'Internal');
+      return {
+        No: idx + 1,
+        Date: r.dateIso,
+        Time: r.timestamp.split(' ')[1] || '',
+        NoTrunk: r.callCategory === 'Internal' ? 'INT' : r.callCategory === 'Analog Trunk' ? 'ANA-01' : 'SIP-TRK',
+        Extension: r.caller,
+        CallerName: r.callerName,
+        Destination: r.callee,
+        DurationSec: r.durationSec,
+        Category: r.callCategory,
+        BillingMode: isPerSec ? 'Per Second' : 'Free',
+        RatePerSecIDR: r.ratePerSecIdr ?? (isPerSec ? Math.round(r.costIdr / Math.max(1, r.durationSec)) : 0),
+        Pulse: isPerSec ? r.durationSec : 0,
+        TotalBillIDR: r.costIdr,
+        Status: r.status,
+      };
+    });
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Personal Summary');
@@ -112,7 +141,18 @@ export const BillingSystem: React.FC = () => {
   };
 
   const handleExportCsv = () => {
-    const headers = ['No', 'Date', 'Time', 'Extensions', 'Destination', 'DurationSec', 'Category', 'TotalBillIDR', 'Status'];
+    const headers = [
+      'No',
+      'Date',
+      'Time',
+      'Extensions',
+      'Destination',
+      'DurationSec',
+      'Category',
+      'BillingMode',
+      'TotalBillIDR',
+      'Status',
+    ];
     const csvLines = [
       headers.join(','),
       ...filteredCdrs.map((r, idx) =>
@@ -124,6 +164,7 @@ export const BillingSystem: React.FC = () => {
           r.callee,
           r.durationSec,
           r.callCategory,
+          r.billingMode || (r.costIdr > 0 ? 'Per Second' : 'Free'),
           r.costIdr,
           `"${r.status}"`,
         ].join(',')
@@ -309,11 +350,20 @@ export const BillingSystem: React.FC = () => {
               )}
 
               {section === 'information' && (
-                <div className="bg-white border border-[#d1d5db] p-3 rounded-[2px] space-y-1.5 text-[11px]">
+                <div className="bg-white border border-[#d1d5db] p-3 rounded-[2px] space-y-2 text-[11px]">
                   <div className="font-bold text-[#111827]">Informasi Sistem Billing PABX</div>
                   <p className="text-[#4b5563]">
                     Server Billing (<span className="font-mono">172.16.30.15</span>) menerima Call Detail Record (CDR) secara real-time dari Unify OpenScape Business X8 (<span className="font-mono">172.16.10.10</span>) untuk panggilan Internal, Lokal, Nasional, Internasional, DID Masuk, dan Analog Trunk.
                   </p>
+                  <div className="bg-[#f8fafc] border border-[#e2e8f0] p-2 rounded-[2px] text-[10.5px] text-[#334155]">
+                    <div className="font-bold text-[#0f172a] mb-1">Tarif Billing SIP Trunk (Per Second):</div>
+                    <ul className="list-disc pl-4 space-y-0.5 font-mono text-[10px]">
+                      <li>Local / Incoming DID via SIP Trunk: Rp 20 / detik</li>
+                      <li>National via SIP Trunk: Rp 40 / detik</li>
+                      <li>International via SIP Trunk: Rp 142 / detik</li>
+                      <li>Internal Ekstensi PABX: Rp 0 (Gratis)</li>
+                    </ul>
+                  </div>
                 </div>
               )}
 
@@ -388,6 +438,29 @@ export const BillingSystem: React.FC = () => {
                     )}
                   </div>
 
+                  {/* Live Active SIP Trunk Per-Second Billing Ticker */}
+                  {liveSipTrunkBills.length > 0 && (
+                    <div className="bg-[#ecfdf5] border border-[#6ee7b7] p-2 rounded-[2px] space-y-1">
+                      <div className="text-[10.5px] font-bold text-[#065f46] flex items-center justify-between">
+                        <span>LIVE SIP TRUNK BILLING (PER SECOND)</span>
+                        <span className="font-mono text-[10px]">{liveSipTrunkBills.length} panggilan aktif</span>
+                      </div>
+                      {liveSipTrunkBills.map((b) => (
+                        <div
+                          key={b.call.id}
+                          className="flex items-center justify-between font-mono text-[10.5px] bg-white px-2 py-1 rounded-[2px] border border-[#a7f3d0]"
+                        >
+                          <span className="text-[#111827] font-semibold truncate">
+                            {b.call.callerNumber} → {b.call.connectedExtension || b.call.calleeNumber} ({b.callCategory})
+                          </span>
+                          <span className="text-[#047857] font-bold shrink-0 ml-2">
+                            {b.elapsedSec}s × Rp {b.ratePerSecIdr}/dtk = Rp {b.costIdr.toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   {/* CDR Table matching SOP p. 41 Columns */}
                   <div className="bg-white border border-[#d1d5db] rounded-[2px] overflow-x-auto flex-1">
                     <table className="w-full text-left text-[10.5px] tabular-nums">
@@ -424,6 +497,11 @@ export const BillingSystem: React.FC = () => {
                                 >
                                   {r.status}
                                 </span>
+                                {(r.billingMode === 'Per Second' || r.costIdr > 0) && (
+                                  <span className="ml-1 text-[#0369a1] font-mono">
+                                    · {r.ratePerSecIdr ?? Math.round(r.costIdr / Math.max(1, r.durationSec))}/dtk
+                                  </span>
+                                )}
                               </div>
                             </td>
                             <td className="px-1.5 py-1.5 text-right font-mono">{r.durationSec}s</td>
@@ -453,8 +531,15 @@ export const BillingSystem: React.FC = () => {
                         <span className="font-mono">
                           {detailRecord.caller} ({detailRecord.callerName}) → {detailRecord.callee} ({detailRecord.calleeName})
                         </span>{' '}
-                        · Status: <strong>{detailRecord.status}</strong> · Pulse:{' '}
-                        {Math.max(1, Math.ceil(detailRecord.durationSec / 60))}
+                        · Status: <strong>{detailRecord.status}</strong> · Mode:{' '}
+                        <strong>
+                          {detailRecord.billingMode === 'Per Second' || detailRecord.costIdr > 0
+                            ? `Per-Second (${detailRecord.durationSec} dtk × Rp ${
+                                detailRecord.ratePerSecIdr ??
+                                Math.round(detailRecord.costIdr / Math.max(1, detailRecord.durationSec))
+                              }/dtk)`
+                            : 'Free (Internal/No Charge)'}
+                        </strong>
                       </div>
                       <button
                         type="button"

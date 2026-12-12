@@ -42,7 +42,8 @@ export type InteractiveControlAction =
   | 'mobile-call'
   | 'mobile-answer'
   | 'mobile-hangup'
-  | 'room-light-toggle';
+  | 'room-light-toggle'
+  | 'rack-door-toggle';
 
 export interface InteractiveControl {
   id: string;
@@ -1665,6 +1666,8 @@ export interface OpenStageLcdInfo {
   powered: boolean;
   registered?: boolean;
   ringing?: boolean;
+  incomingCaller?: string;
+  connectedPeer?: string;
   offHook?: boolean;
   dialBuffer?: string;
 }
@@ -1693,6 +1696,10 @@ export function drawOpenStage15TLcd(
   if (info.ringing) {
     bg.addColorStop(0, '#f2e6a4');
     bg.addColorStop(1, '#dfd07d');
+  } else if (info.connectedPeer) {
+    bg.addColorStop(0, '#bfe0c4');
+    bg.addColorStop(0.5, '#cce7d0');
+    bg.addColorStop(1, '#add4b3');
   } else {
     bg.addColorStop(0, '#c7d4bc');
     bg.addColorStop(0.5, '#d0dcc5');
@@ -1723,7 +1730,7 @@ export function drawOpenStage15TLcd(
   ctx.fillStyle = '#0f1710';
   ctx.textBaseline = 'middle';
 
-  // === LINE 1: Current Time (Left, e.g. "13:15" / "13 15") + Date (Right, e.g. "TUE 8 DEC 26") ===
+  // === LINE 1: Current Time (Left, e.g. "13:15" / "13 15") + Date or Call State (Right) ===
   ctx.save();
   ctx.scale(0.86, 1.0);
   const sw = w / 0.86;
@@ -1734,17 +1741,26 @@ export function drawOpenStage15TLcd(
 
   ctx.textAlign = 'right';
   ctx.font = 'bold 60px "Courier New", Courier, monospace';
-  ctx.fillText(info.dateStr.toUpperCase(), sw - 30, 66);
+  const topRightText = info.ringing
+    ? 'TELP MASUK'
+    : info.connectedPeer
+    ? 'TERHUBUNG'
+    : info.dateStr.toUpperCase();
+  ctx.fillText(topRightText, sw - 30, 66);
 
-  // === LINE 2: Extension Number (Left, e.g. "1201") + Extension Name (Center/Right, e.g. "INFO TERMINAL") ===
+  // === LINE 2: Extension Number (Left, e.g. "1201") + Remote/Status Identity (Center/Right) ===
   ctx.textAlign = 'left';
   ctx.font = 'bold 64px "Courier New", Courier, monospace';
   const leftText = info.extNumber;
   ctx.fillText(leftText, 30, 162);
 
-  // Dynamic second-column text (shows live status if ringing/dialing/empty, otherwise Extension Name in uppercase)
+  // Dynamic second-column text (incoming caller -> connected peer -> dial buffer -> off-hook -> extension name)
   const rightRaw = info.ringing
-    ? 'RINGING...'
+    ? info.incomingCaller
+      ? info.incomingCaller.toUpperCase()
+      : 'RINGING...'
+    : info.connectedPeer
+    ? info.connectedPeer.toUpperCase()
     : info.offHook && info.dialBuffer
     ? `DIAL ${info.dialBuffer}`
     : info.offHook
@@ -1761,7 +1777,7 @@ export function drawOpenStage15TLcd(
   const maxNameWidth = sw - nameStartX - 68;
   let nameFontPx = 56;
   ctx.font = `bold ${nameFontPx}px "Courier New", Courier, monospace`;
-  while (ctx.measureText(rightRaw).width > maxNameWidth && nameFontPx > 28) {
+  while (ctx.measureText(rightRaw).width > maxNameWidth && nameFontPx > 24) {
     nameFontPx -= 2;
     ctx.font = `bold ${nameFontPx}px "Courier New", Courier, monospace`;
   }
@@ -2133,6 +2149,294 @@ function createFaceplateTexture(title: string, subtitle: string, accent: string,
   return tex;
 }
 
+function createPerforatedMeshTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 256, 256);
+  ctx.fillStyle = '#181c22';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Staggered hexagonal/circular mesh cutouts (punch transparent holes)
+  ctx.globalCompositeOperation = 'destination-out';
+  const stepX = 16;
+  const stepY = 14;
+  for (let row = 0; row < 20; row++) {
+    const offset = row % 2 === 0 ? 0 : stepX / 2;
+    for (let col = -1; col < 18; col++) {
+      ctx.beginPath();
+      ctx.arc(col * stepX + offset, row * stepY, 5.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(8, 10);
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createRackRailTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#202630';
+  ctx.fillRect(0, 0, 64, 512);
+  ctx.fillStyle = '#090c10';
+  for (let y = 8; y < 508; y += 16) {
+    ctx.fillRect(14, y, 14, 9);
+    ctx.fillRect(38, y, 12, 9);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 5);
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createRackCautionStickerTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#e5e7eb';
+  ctx.fillRect(0, 0, 256, 64);
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(2, 2, 252, 60);
+  // Caution triangle
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath();
+  ctx.moveTo(32, 12);
+  ctx.lineTo(14, 50);
+  ctx.lineTo(50, 50);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 24px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('!', 32, 44);
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 14px monospace';
+  ctx.fillText('GROUNDING / 42U', 64, 28);
+  ctx.font = '11px monospace';
+  ctx.fillStyle = '#334155';
+  ctx.fillText('CAUTION · TELECOM RACK', 64, 48);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function create2UServerFaceTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  // Brushed silver-grey bezel
+  ctx.fillStyle = '#8b95a3';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.fillStyle = '#1e242c';
+  ctx.fillRect(14, 14, 446, 100);
+  // 4 Hot-swap drive bay grilles
+  for (let i = 0; i < 4; i++) {
+    const bx = 24 + i * 108;
+    ctx.fillStyle = '#2d343e';
+    ctx.fillRect(bx, 22, 98, 84);
+    ctx.fillStyle = '#11151b';
+    for (let r = 0; r < 6; r++) {
+      ctx.fillRect(bx + 10, 32 + r * 11, 78, 5);
+    }
+  }
+  // Yellow asset tags matching reference photo
+  ctx.fillStyle = '#e5c535';
+  ctx.fillRect(236, 16, 76, 16);
+  ctx.fillRect(334, 16, 62, 16);
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 10px monospace';
+  ctx.fillText('NODE-SRV', 242, 27);
+  ctx.fillText('STORAGE', 340, 27);
+  // Right ear status LEDs
+  ctx.fillStyle = '#22c55e';
+  ctx.beginPath();
+  ctx.arc(482, 34, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#84cc16';
+  ctx.beginPath();
+  ctx.arc(496, 34, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createUpperSwitchFaceTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#18202c';
+  ctx.fillRect(0, 0, 512, 64);
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(2, 2, 508, 60);
+
+  // Left label badge
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(10, 10, 128, 44);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 11px monospace';
+  ctx.fillText('UPPER SW · AGG', 18, 28);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '10px monospace';
+  ctx.fillText('REAR TRUNK 24P', 18, 44);
+
+  // 24 RJ45 ports + 4 SFP+ uplink cages
+  for (let i = 0; i < 24; i++) {
+    const px = 148 + i * 11;
+    ctx.fillStyle = '#0b1017';
+    ctx.fillRect(px, 22, 8, 22);
+    ctx.fillStyle = i % 3 === 0 ? '#22c55e' : '#38bdf8';
+    ctx.fillRect(px + 2, 16, 4, 4);
+  }
+  for (let s = 0; s < 4; s++) {
+    const sx = 426 + s * 18;
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(sx, 18, 14, 28);
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(sx + 4, 12, 6, 4);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createUnifyWingTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 384;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createLinearGradient(0, 0, 256, 0);
+  grad.addColorStop(0, '#8ec61b');
+  grad.addColorStop(0.55, '#99d124');
+  grad.addColorStop(1, '#79ac12');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 384);
+
+  // Subtle top & side bevel edges matching molded lime-green front wing
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.fillRect(0, 0, 256, 5);
+  ctx.fillRect(0, 0, 6, 384);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(248, 0, 8, 384);
+  ctx.fillRect(0, 378, 256, 6);
+
+  // Iconic 5x13 crisp black square perforations on upper-left portion of green wing (matching reference)
+  ctx.fillStyle = '#0d1208';
+  const startX = 28;
+  const startY = 18;
+  for (let row = 0; row < 13; row++) {
+    for (let col = 0; col < 5; col++) {
+      const vx = startX + col * 20;
+      const vy = startY + row * 17;
+      ctx.fillRect(vx, vy, 12, 11);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createUnifyX8FrontTexture(title: string, subtitle: string, maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 320;
+  const ctx = canvas.getContext('2d')!;
+
+  // Matte anthracite-slate steel front panel across full chassis width
+  const bg = ctx.createLinearGradient(0, 0, 640, 320);
+  bg.addColorStop(0, '#363b42');
+  bg.addColorStop(0.55, '#3b4048');
+  bg.addColorStop(1, '#2f343b');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 640, 320);
+
+  // Outer edge bevel highlight & bottom shadow
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillRect(0, 0, 640, 4);
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.fillRect(0, 315, 640, 5);
+
+  // Geometric white "UNIFY" wordmark top-right (matching reference photo)
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('UNIFY', 540, 46);
+
+  // Clean white rectangular identification sticker label below UNIFY
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fillRect(468, 72, 146, 26);
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(468, 72, 146, 26);
+
+  ctx.fillStyle = '#1e293b';
+  ctx.font = 'bold 12px monospace';
+  ctx.textAlign = 'center';
+  const labelLine = title ? title.replace(/\s*\(.*?\)/g, '').slice(0, 18) : 'PABX SYSTEM';
+  ctx.fillText(`${labelLine} · ${subtitle.slice(0, 12)}`.slice(0, 20), 541, 85);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createX8EarTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 384;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createLinearGradient(0, 0, 64, 0);
+  grad.addColorStop(0, '#aeb7c4');
+  grad.addColorStop(0.5, '#cbd3de');
+  grad.addColorStop(1, '#9ca6b5');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 384);
+
+  // 6 oval rack-mount slots evenly spaced vertically (matching reference)
+  ctx.fillStyle = '#1f2630';
+  for (let i = 0; i < 6; i++) {
+    const sy = 26 + i * 64;
+    ctx.beginPath();
+    ctx.roundRect(20, sy, 24, 14, 7);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
 // === Room Architecture & Static Lab Furniture ===
 
 export interface RoomEnvironmentRig {
@@ -2154,6 +2458,7 @@ export interface RoomEnvironmentRig {
     phones: THREE.MeshStandardMaterial[];
     accent: THREE.MeshStandardMaterial[];
   };
+  pabxRackDoorPivot: THREE.Group;
 }
 
 function createSwitchPlateTexture(maxAniso: number): THREE.CanvasTexture {
@@ -2212,6 +2517,7 @@ export function buildLabRoomEnvironment(
   const zoneLights: RoomEnvironmentRig['zoneLights'] = { server: [], phones: [], accent: [] };
   const lampLensMats: RoomEnvironmentRig['lampLensMats'] = { server: [], phones: [], accent: [] };
   const switchLedMats: RoomEnvironmentRig['switchLedMats'] = { server: [], phones: [], accent: [] };
+  let pabxRackDoorPivot = new THREE.Group();
 
   const registerRoomControl = (
     id: string,
@@ -2220,8 +2526,9 @@ export function buildLabRoomEnvironment(
     hitMesh: THREE.Mesh,
     pressAxis: 'y' | 'z' | 'rotX',
     pressTravel: number,
-    zone: 'server' | 'phones' | 'accent',
-    highlightMat?: THREE.MeshStandardMaterial
+    payload: string,
+    highlightMat?: THREE.MeshStandardMaterial,
+    actionType: InteractiveControlAction = 'room-light-toggle'
   ) => {
     const restValue =
       pressAxis === 'y'
@@ -2235,8 +2542,8 @@ export function buildLabRoomEnvironment(
       label,
       mesh,
       hitMesh,
-      actionType: 'room-light-toggle',
-      payload: zone,
+      actionType,
+      payload,
       pressAxis,
       pressTravel,
       restValue,
@@ -2653,7 +2960,352 @@ export function buildLabRoomEnvironment(
   buildWallSwitchPanel('sw-right', 15.86, 1.65, 5.2, -Math.PI / 2);
   buildWallSwitchPanel('sw-left', -15.86, 1.65, 5.2, Math.PI / 2);
 
-  // Two 19-inch Enterprise Server Racks (Left: PABX Rack, Center: Switch Rack)
+  // Two 19-inch Enterprise Server Racks (Left: Open-Door Unify PABX Rack matching reference, Center: Switch Rack)
+  const buildPabxServerRack = (cx: number, cz: number, label: string) => {
+    const rack = new THREE.Group();
+    rack.position.set(cx, 0, cz);
+
+    const blackSteelMat = new THREE.MeshStandardMaterial({
+      color: 0x15181e,
+      roughness: 0.48,
+      metalness: 0.58,
+      envMapIntensity: 0.45,
+    });
+    const sideSkinMat = new THREE.MeshStandardMaterial({
+      color: 0x1b2028,
+      roughness: 0.5,
+      metalness: 0.52,
+      envMapIntensity: 0.48,
+    });
+    const railMat = new THREE.MeshStandardMaterial({
+      map: createRackRailTexture(maxAniso),
+      color: 0x3f4754,
+      roughness: 0.44,
+      metalness: 0.65,
+    });
+    const chromeMat = new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      roughness: 0.25,
+      metalness: 0.88,
+      envMapIntensity: 0.7,
+    });
+
+    // 4 Rubber/Steel Leveling Feet
+    [
+      [-1.12, -0.66],
+      [1.12, -0.66],
+      [-1.12, 0.66],
+      [1.12, 0.66],
+    ].forEach(([fx, fz]) => {
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.06, 12), blackSteelMat);
+      foot.position.set(fx, 0.03, fz);
+      rack.add(foot);
+    });
+
+    // Heavy Plinth Base + Metallic Corner Brackets + Front Grounding Caution Sticker
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.52, 0.12, 1.56), blackSteelMat);
+    base.position.y = 0.11;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    rack.add(base);
+
+    [-1.21, 1.21].forEach((bx) => {
+      const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.09), chromeMat);
+      bracket.position.set(bx, 0.11, 0.75);
+      rack.add(bracket);
+    });
+
+    const cautionTex = createRackCautionStickerTexture(maxAniso);
+    const baseSticker = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.56, 0.095),
+      new THREE.MeshStandardMaterial({ map: cautionTex, roughness: 0.55, metalness: 0.08 })
+    );
+    baseSticker.position.set(-0.22, 0.11, 0.785);
+    rack.add(baseSticker);
+
+    // Top Cap (42U Roof Module)
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.54, 0.14, 1.58), blackSteelMat);
+    top.position.y = 3.27;
+    top.castShadow = true;
+    rack.add(top);
+
+    // 4 Vertical Frame Uprights & 19" Slotted Inner Rails
+    [
+      [-1.19, -0.71],
+      [1.19, -0.71],
+      [-1.19, 0.71],
+      [1.19, 0.71],
+    ].forEach(([px, pz]) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.06, 0.12), blackSteelMat);
+      post.position.set(px, 1.69, pz);
+      post.castShadow = true;
+      rack.add(post);
+    });
+
+    [-1.09, 1.09].forEach((rx) => {
+      const innerRail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 3.02, 0.045), railMat);
+      innerRail.position.set(rx, 1.68, 0.525);
+      rack.add(innerRail);
+    });
+
+    // Inner Left Caution Label
+    const innerCaution = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.18, 0.06),
+      new THREE.MeshStandardMaterial({ map: cautionTex, roughness: 0.55 })
+    );
+    innerCaution.rotation.z = Math.PI / 2;
+    innerCaution.position.set(-1.17, 2.38, 0.775);
+    rack.add(innerCaution);
+
+    // Split Side Panels (Upper & Lower Halves + Recessed Latch Pockets like reference)
+    [-1.25, 1.25].forEach((sx) => {
+      const upperSide = new THREE.Mesh(new THREE.BoxGeometry(0.035, 1.48, 1.46), sideSkinMat);
+      upperSide.position.set(sx, 2.45, 0);
+      rack.add(upperSide);
+      const lowerSide = new THREE.Mesh(new THREE.BoxGeometry(0.035, 1.48, 1.46), sideSkinMat);
+      lowerSide.position.set(sx, 0.93, 0);
+      rack.add(lowerSide);
+
+      // 4 Recessed Latch Pockets on side panel
+      [
+        [2.96, -0.45],
+        [2.96, 0.45],
+        [1.44, -0.45],
+        [1.44, 0.45],
+      ].forEach(([ly, lz]) => {
+        const latch = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.09, 0.06), blackSteelMat);
+        latch.position.set(sx, ly, lz);
+        rack.add(latch);
+      });
+    });
+
+    // Perforated Mesh Rear Frame (so rear server cabling & vertical cable spine stay visible!)
+    const meshTex = createPerforatedMeshTexture(maxAniso);
+    const meshDoorMat = new THREE.MeshStandardMaterial({
+      map: meshTex,
+      alphaTest: 0.45,
+      side: THREE.DoubleSide,
+      roughness: 0.45,
+      metalness: 0.65,
+    });
+    const rearMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.14, 2.84), meshDoorMat);
+    rearMesh.position.set(0, 1.68, -0.74);
+    rack.add(rearMesh);
+    [
+      [0, 3.13, 2.38, 0.12],
+      [0, 0.24, 2.38, 0.12],
+    ].forEach(([bx, by, bw, bh]) => {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.05), blackSteelMat);
+      bar.position.set(bx, by, -0.74);
+      rack.add(bar);
+    });
+
+    // Rear Vertical Cable Management Ladder / Spine inside Rack A (z = -0.66 local => -4.06 world)
+    const rearSpine = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.98, 0.04), sideSkinMat);
+    rearSpine.position.set(0.68, 1.68, -0.66);
+    rack.add(rearSpine);
+    for (let ry = 0.52; ry <= 3.05; ry += 0.36) {
+      const tieBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 0.07), railMat);
+      tieBar.position.set(0.68, ry, -0.64);
+      rack.add(tieBar);
+    }
+
+    // Lower 2U Vented UPS / Blanking Panel below PABX-CAB (y = 0.27)
+    const lowerFiller = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.18, 0.92), blackSteelMat);
+    lowerFiller.position.set(0, 0.27, 0.12);
+    rack.add(lowerFiller);
+    const lowerFillerFace = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.16, 0.03), sideSkinMat);
+    lowerFillerFace.position.set(0, 0.27, 0.575);
+    rack.add(lowerFillerFace);
+
+    // === Upper Rack Equipment Above the 3 Unify X8 Units ===
+    // 1) 1U Upper Rack Aggregation Switch (y = 2.80) — receives rear cables from servers below!
+    const upperSwBody = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.095, 1.06), blackSteelMat);
+    upperSwBody.position.set(0, 2.8, 0.09);
+    rack.add(upperSwBody);
+    const upperSwTex = createUpperSwitchFaceTexture(maxAniso);
+    const upperSwFront = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.04, 0.088),
+      new THREE.MeshStandardMaterial({ map: upperSwTex, roughness: 0.38, metalness: 0.45 })
+    );
+    upperSwFront.position.set(0, 2.8, 0.625);
+    rack.add(upperSwFront);
+
+    // Rear Trunk Ports on Upper Rack Switch (z = -0.45 local => -3.85 world)
+    const upperRearPlate = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.08, 0.04), railMat);
+    upperRearPlate.position.set(0.1, 2.8, -0.45);
+    rack.add(upperRearPlate);
+    for (let rp = 0; rp < 8; rp++) {
+      const jack = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.055, 0.04), chromeMat);
+      jack.position.set(-0.42 + rp * 0.15, 2.8, -0.475);
+      rack.add(jack);
+    }
+
+    // 2) 2U Silver-Bezel Rack Server (y = 2.97)
+    const srvBody = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.18, 1.04), blackSteelMat);
+    srvBody.position.set(0, 2.97, 0.09);
+    rack.add(srvBody);
+    const srvFaceTex = create2UServerFaceTexture(maxAniso);
+    const srvFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.04, 0.165),
+      new THREE.MeshStandardMaterial({ map: srvFaceTex, roughness: 0.36, metalness: 0.65 })
+    );
+    srvFace.position.set(0, 2.97, 0.625);
+    rack.add(srvFace);
+
+    // Rear NIC ports on 2U Server & short rear patch cords dropping into Upper Rack Switch (y = 2.80)
+    const srvRearPlate = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.11, 0.04), chromeMat);
+    srvRearPlate.position.set(0.35, 2.97, -0.44);
+    rack.add(srvRearPlate);
+    const rearBlueMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.42, metalness: 0.12 });
+    const rearCyanMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.42, metalness: 0.12 });
+    [0.24, 0.46].forEach((rx, idx) => {
+      const cord = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(rx, 2.97, -0.47),
+        new THREE.Vector3(rx + 0.06, 2.92, -0.57),
+        new THREE.Vector3(rx + 0.06, 2.84, -0.56),
+        new THREE.Vector3(rx, 2.8, -0.48),
+      ]);
+      rack.add(
+        new THREE.Mesh(
+          new THREE.TubeGeometry(cord, 14, 0.015, 6, false),
+          idx === 0 ? rearBlueMat : rearCyanMat
+        )
+      );
+    });
+
+    // 3) 1U Top PDU / Monitoring Unit with Yellow Label Tags & Red Indicator (y = 3.12)
+    const pduBar = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 0.8), blackSteelMat);
+    pduBar.position.set(0, 3.12, 0.22);
+    rack.add(pduBar);
+    const yellowTagMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.5 });
+    [-0.25, 0.18, 0.52].forEach((tx) => {
+      const tag = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.036, 0.02), yellowTagMat);
+      tag.position.set(tx, 3.12, 0.625);
+      rack.add(tag);
+    });
+    const topLedMat = new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      emissive: 0xdc2626,
+      emissiveIntensity: 0.9,
+      roughness: 0.3,
+    });
+    const topRedLed = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.02), topLedMat);
+    topRedLed.position.set(0.22, 3.19, 0.45);
+    rack.add(topRedLed);
+
+    // Yellow-Green Grounding Wire on Upper-Right Frame
+    const gndMat = new THREE.MeshStandardMaterial({ color: 0xa3e635, roughness: 0.5 });
+    const gndCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.95, 3.14, 0.62),
+      new THREE.Vector3(1.06, 3.04, 0.64),
+      new THREE.Vector3(1.12, 2.86, 0.62),
+    ]);
+    rack.add(new THREE.Mesh(new THREE.TubeGeometry(gndCurve, 10, 0.011, 6, false), gndMat));
+
+    // === Left-Hinged Perforated Mesh Front Door (Closed by Default per Reference; Click to Open/Close) ===
+    const doorPivot = new THREE.Group();
+    doorPivot.position.set(-1.24, 0, 0.77);
+    doorPivot.rotation.y = 0; // Starts CLOSED until user clicks the rack
+    rack.add(doorPivot);
+    pabxRackDoorPivot = doorPivot;
+
+    const doorW = 2.48;
+    const doorH = 3.04;
+    // Door Outer Perimeter Frame + Middle Horizontal Bar
+    const doorLeftStile = new THREE.Mesh(new THREE.BoxGeometry(0.11, doorH, 0.055), blackSteelMat);
+    doorLeftStile.position.set(0.055, 1.69, 0);
+    doorPivot.add(doorLeftStile);
+    const doorRightStile = new THREE.Mesh(new THREE.BoxGeometry(0.13, doorH, 0.055), blackSteelMat);
+    doorRightStile.position.set(doorW - 0.065, 1.69, 0);
+    doorPivot.add(doorRightStile);
+    [3.16, 1.69, 0.22].forEach((by, idx) => {
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(doorW, idx === 1 ? 0.14 : 0.11, 0.055),
+        blackSteelMat
+      );
+      bar.position.set(doorW / 2, by, 0);
+      doorPivot.add(bar);
+    });
+
+    // 3 Left Exterior Steel Hinges (matching reference closed rack photo)
+    [2.86, 1.69, 0.52].forEach((hy) => {
+      const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.14, 0.075), blackSteelMat);
+      hinge.position.set(-0.02, hy, 0.012);
+      doorPivot.add(hinge);
+    });
+
+    // Upper & Lower Perforated Mesh Panels
+    [2.43, 0.95].forEach((my) => {
+      const meshPanel = new THREE.Mesh(new THREE.PlaneGeometry(doorW - 0.24, 1.35), meshDoorMat);
+      meshPanel.position.set(doorW / 2 - 0.01, my, 0);
+      doorPivot.add(meshPanel);
+    });
+
+    // Vertical Matte-Black Swing-Handle Key Lock (matching closed reference) + Grounding Jumper Wire
+    const latchMat = new THREE.MeshStandardMaterial({
+      color: 0x11151b,
+      roughness: 0.36,
+      metalness: 0.55,
+    });
+    const doorLatch = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.36, 0.048), latchMat);
+    doorLatch.position.set(doorW - 0.065, 1.69, 0.036);
+    doorPivot.add(doorLatch);
+
+    const keyCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.022, 12), chromeMat);
+    keyCyl.rotation.x = Math.PI / 2;
+    keyCyl.position.set(0, -0.11, 0.022);
+    doorLatch.add(keyCyl);
+
+    // Invisible Full-Door Click Collider so clicking anywhere on the closed door/handle opens or closes it
+    const doorHitMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(doorW, doorH, 0.09),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    doorHitMesh.position.set(doorW / 2, 1.69, 0.01);
+    doorPivot.add(doorHitMesh);
+    registerRoomControl(
+      'pabx-rack-door',
+      'Rak Server PABX · Klik untuk Buka/Tutup Pintu',
+      doorLatch,
+      doorHitMesh,
+      'z',
+      -0.012,
+      'pabx-rack',
+      latchMat,
+      'rack-door-toggle'
+    );
+
+    const doorGndCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.06, 2.86, 0.03),
+      new THREE.Vector3(0.24, 2.74, -0.06),
+      new THREE.Vector3(0.42, 2.9, -0.02),
+    ]);
+    doorPivot.add(new THREE.Mesh(new THREE.TubeGeometry(doorGndCurve, 10, 0.01, 6, false), gndMat));
+
+    // Rack Top Nameplate (also toggles rack door when clicked)
+    const plateTex = createFaceplateTexture(label, '42U UNIFY X8 CABINET', '#8dc63f', maxAniso);
+    const plate = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.2, 0.18),
+      new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.4, metalness: 0.3 })
+    );
+    plate.position.set(0, 3.27, 0.8);
+    rack.add(plate);
+    registerRoomControl(
+      'pabx-rack-plate',
+      'Rak Server PABX · Klik untuk Buka/Tutup Pintu',
+      doorLatch,
+      plate,
+      'z',
+      -0.012,
+      'pabx-rack',
+      latchMat,
+      'rack-door-toggle'
+    );
+
+    roomGroup.add(rack);
+  };
+
   const buildServerRack = (cx: number, cz: number, label: string) => {
     const rack = new THREE.Group();
     rack.position.set(cx, 0, cz);
@@ -2705,10 +3357,28 @@ export function buildLabRoomEnvironment(
       rack.add(panel);
     });
 
-    // Back panel
-    const back = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.95, 0.05), sideMat);
-    back.position.set(0, 1.6, -0.68);
-    rack.add(back);
+    // Framed Perforated Mesh Rear Panel (so rear switch distribution cables remain clearly inspectable)
+    const swMeshTex = createPerforatedMeshTexture(maxAniso);
+    const swRearMeshMat = new THREE.MeshStandardMaterial({
+      map: swMeshTex,
+      alphaTest: 0.45,
+      side: THREE.DoubleSide,
+      roughness: 0.48,
+      metalness: 0.6,
+    });
+    const backMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.16, 2.82), swRearMeshMat);
+    backMesh.position.set(0, 1.6, -0.68);
+    rack.add(backMesh);
+
+    // Vertical Rear Distribution Cable Spines & Side Access Ducts inside Switch Rack
+    [-0.96, 0.96].forEach((rx) => {
+      const rearDuct = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.86, 0.045), railMat);
+      rearDuct.position.set(rx, 1.6, -0.6);
+      rack.add(rearDuct);
+      const frontDuct = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.86, 0.05), railMat);
+      frontDuct.position.set(rx * 1.1, 1.6, 0.56);
+      rack.add(frontDuct);
+    });
 
     // Rack top nameplate
     const plateTex = createFaceplateTexture(label, '19" TELECOM RACK', '#0ea5e9', maxAniso);
@@ -2722,8 +3392,33 @@ export function buildLabRoomEnvironment(
     roomGroup.add(rack);
   };
 
-  buildServerRack(-5.2, -3.4, 'RACK A · UNIFY PABX X8');
+  buildPabxServerRack(-5.2, -3.4, 'RACK A · UNIFY PABX X8');
   buildServerRack(-1.4, -3.4, 'RACK B · CORE SWITCHES');
+
+  // Overhead Ladder Cable Tray Bridge (connects Telkom ONT -> Rack A Rear -> Rack B Upper Switch -> MDF Wall)
+  const trayMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.48, metalness: 0.68 });
+  const buildOverheadCableTray = (xStart: number, xEnd: number, y: number, z: number) => {
+    const len = Math.abs(xEnd - xStart);
+    const midX = (xStart + xEnd) / 2;
+    [-0.14, 0.14].forEach((dz) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.045, 0.03), trayMat);
+      rail.position.set(midX, y, z + dz);
+      roomGroup.add(rail);
+    });
+    for (let rx = Math.min(xStart, xEnd) + 0.2; rx <= Math.max(xStart, xEnd) - 0.15; rx += 0.35) {
+      const rung = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.02, 0.28), trayMat);
+      rung.position.set(rx, y - 0.01, z);
+      roomGroup.add(rung);
+    }
+  };
+  // Main inter-rack bridge tray behind/above Rack A & Rack B
+  buildOverheadCableTray(-8.3, 5.4, 3.24, -4.04);
+  // Wall support brackets for rear cable tray
+  [-8.0, -5.2, -3.3, -1.4, 1.8, 5.1].forEach((bx) => {
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.56), trayMat);
+    bracket.position.set(bx, 3.21, -4.28);
+    roomGroup.add(bracket);
+  });
 
   // Provider Equipment Pedestal (Left of Rack A for Telkom SIP ONT)
   const pedMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.45 });
@@ -2797,12 +3492,6 @@ export function buildLabRoomEnvironment(
   // Front Endpoint Workbench Row 2 (6 New Unconfigured Telephones, 2.25m clear aisle from Row 1)
   buildBench(0.5, 7.95, 15.2, 1.45);
 
-  // Cable tray overhead bridge between racks and MDF
-  const trayMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.7 });
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.08, 0.45), trayMat);
-  tray.position.set(-1.0, 3.45, -3.55);
-  roomGroup.add(tray);
-
   scene.add(roomGroup);
   return {
     roomGroup,
@@ -2811,6 +3500,7 @@ export function buildLabRoomEnvironment(
     zoneLights,
     lampLensMats,
     switchLedMats,
+    pabxRackDoorPivot,
   };
 }
 
@@ -2916,44 +3606,90 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
   };
 
   if (device.category === 'core-pabx') {
-    // Unify OpenScape Business X8 4U Chassis (8 parts)
-    hitSize = [2.25, 0.68, 1.34];
-    labelOffset = new THREE.Vector3(0, 0.46, 0.65);
-    selectRadius = 1.25;
+    // Unify OpenScape Business X8 Chassis (8U tall proportions matching reference photo)
+    hitSize = [2.25, 0.76, 1.36];
+    labelOffset = new THREE.Vector3(0, 0.44, 0.7);
+    selectRadius = 1.28;
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.58, 1.16), darkChassis);
+    const x8BodyMat = new THREE.MeshStandardMaterial({
+      color: 0x1b1f26,
+      roughness: 0.56,
+      metalness: 0.48,
+      envMapIntensity: 0.4,
+    });
+    const x8EarTex = createX8EarTexture(maxAniso);
+    const x8EarMat = new THREE.MeshStandardMaterial({
+      map: x8EarTex,
+      color: 0xcbd5e1,
+      roughness: 0.34,
+      metalness: 0.72,
+      envMapIntensity: 0.55,
+    });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.72, 1.14), x8BodyMat);
     body.castShadow = true;
     body.receiveShadow = true;
     group.add(body);
 
-    // Front brushed faceplate with Unify markings
-    const faceTex = createFaceplateTexture(device.shortName, device.ip || 'X8 NODE', '#10b981', maxAniso);
-    const face = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.02, 0.46),
-      new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.35, metalness: 0.55 })
+    // Full Matte Anthracite-Slate Front Cover (visible on left of green wing AND wide right side with UNIFY + sticker)
+    const faceTex = createUnifyX8FrontTexture(device.shortName, device.ip || 'PABX SYSTEM', maxAniso);
+    const frontCover = new THREE.Mesh(
+      new THREE.BoxGeometry(1.98, 0.72, 0.045),
+      new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.48, metalness: 0.25, envMapIntensity: 0.38 })
     );
-    face.position.set(0, 0.02, 0.585);
-    group.add(face);
+    frontCover.position.set(0, 0, 0.578);
+    group.add(frontCover);
 
-    // Rack mounting ears (left & right)
-    [-1.12, 1.12].forEach((ex) => {
-      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.58, 0.08), brushedMetal);
-      ear.position.set(ex, 0, 0.55);
+    // Iconic Lime-Green Vertical Wing (positioned ~20%..48% from left, protruding forward & slightly taller than slate panel)
+    const wingTex = createUnifyWingTexture(maxAniso);
+    const wingMat = new THREE.MeshStandardMaterial({
+      map: wingTex,
+      roughness: 0.36,
+      metalness: 0.12,
+      envMapIntensity: 0.35,
+    });
+    const greenWing = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.745, 0.082), wingMat);
+    greenWing.position.set(-0.37, 0, 0.602);
+    greenWing.castShadow = true;
+    group.add(greenWing);
+
+    // Subtle Internal Red Status Glow Strip along green-wing / dark-cover seam
+    const seamGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      emissive: 0xef4444,
+      emissiveIntensity: 0.7,
+      roughness: 0.3,
+    });
+    const seamGlow = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.16, 0.028), seamGlowMat);
+    seamGlow.position.set(-0.075, -0.05, 0.606);
+    group.add(seamGlow);
+    activityLeds.push(seamGlowMat);
+
+    // Symmetric Brushed Steel Left & Right Slotted Rack-Mounting Ears with Top/Bottom Phillips Screws
+    [-1.045, 1.045].forEach((ex) => {
+      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.71, 0.045), x8EarMat);
+      ear.position.set(ex, 0, 0.575);
       group.add(ear);
+      [-0.305, 0.305].forEach((sy) => {
+        const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.022, 10), silverAccent);
+        screw.rotation.x = Math.PI / 2;
+        screw.position.set(ex, sy, 0.604);
+        group.add(screw);
+      });
     });
 
-    // Bottom expansion module tray
-    const modTray = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.14, 0.08), mattePlastic);
-    modTray.position.set(0, -0.18, 0.58);
-    group.add(modTray);
+    // Compact Recessed Control Strip tucked neatly in Bottom-Right Corner
+    const ctrlStrip = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.11, 0.035), mattePlastic);
+    ctrlStrip.position.set(0.65, -0.28, 0.598);
+    group.add(ctrlStrip);
 
     // Hinged Red Power Rocker Switch (Physically toggles ON/OFF with tilt!)
-    const rockerBezel = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.16, 0.04), mattePlastic);
-    rockerBezel.position.set(0.92, -0.18, 0.595);
+    const rockerBezel = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.095, 0.03), mattePlastic);
+    rockerBezel.position.set(0.87, -0.28, 0.61);
     group.add(rockerBezel);
 
     const rockerPivot = new THREE.Group();
-    rockerPivot.position.set(0.92, -0.18, 0.615);
+    rockerPivot.position.set(0.87, -0.28, 0.622);
     group.add(rockerPivot);
 
     const pwrSwitchMat = new THREE.MeshStandardMaterial({
@@ -2963,8 +3699,8 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
       roughness: 0.35,
       metalness: 0.15,
     });
-    const pwrSwitch = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.125, 0.055), pwrSwitchMat);
-    pwrSwitch.position.set(0, 0, 0.015);
+    const pwrSwitch = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.082, 0.042), pwrSwitchMat);
+    pwrSwitch.position.set(0, 0, 0.01);
     rockerPivot.add(pwrSwitch);
     registerControl(
       'power-rocker',
@@ -2978,10 +3714,10 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
       pwrSwitchMat
     );
 
-    // Front Tactile Sync / Restart Push Button beside status LEDs
-    const syncCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.048, 0.025, 16), brushedMetal);
+    // Front Tactile Sync / Restart Push Button
+    const syncCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, 0.02, 16), brushedMetal);
     syncCollar.rotation.x = Math.PI / 2;
-    syncCollar.position.set(-0.46, 0.18, 0.59);
+    syncCollar.position.set(0.45, -0.28, 0.61);
     group.add(syncCollar);
 
     const syncBtnMat = new THREE.MeshStandardMaterial({
@@ -2991,9 +3727,9 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
       roughness: 0.28,
       metalness: 0.45,
     });
-    const syncBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.042, 16), syncBtnMat);
+    const syncBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.034, 16), syncBtnMat);
     syncBtn.rotation.x = Math.PI / 2;
-    syncBtn.position.set(-0.46, 0.18, 0.608);
+    syncBtn.position.set(0.45, -0.28, 0.622);
     group.add(syncBtn);
     registerControl(
       'sync-btn',
@@ -3004,25 +3740,37 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
       syncBtn,
       'pabx-sync',
       'z',
-      -0.022,
+      -0.02,
       device.id,
       syncBtnMat
     );
 
-    // Status LEDs (Power, Sync, SDHC/Health)
-    addLed(-0.88, 0.18, 0.6, 0x10b981, false);
-    addLed(-0.76, 0.18, 0.6, 0x38bdf8, true);
-    addLed(-0.64, 0.18, 0.6, 0x22c55e, false);
+    // Status LEDs (Power, Sync, Health)
+    addLed(0.56, -0.28, 0.618, 0x10b981, false);
+    addLed(0.65, -0.28, 0.618, 0x38bdf8, true);
+    addLed(0.74, -0.28, 0.618, 0x22c55e, false);
 
-    // Port sockets
+    // Rear I/O Patch Plate + Cooling Fan Grilles + Rear Network/Trunk Port Sockets
+    const rearPlate = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.56, 0.03), brushedMetal);
+    rearPlate.position.set(0, 0, -0.575);
+    group.add(rearPlate);
+
+    [-0.58, -0.24].forEach((fx) => {
+      const fanRing = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.025, 16), mattePlastic);
+      fanRing.rotation.x = Math.PI / 2;
+      fanRing.position.set(fx, 0.06, -0.59);
+      group.add(fanRing);
+    });
+
     device.ports.forEach((p, idx) => {
-      const px = -0.55 + idx * 0.42;
-      const py = -0.18;
-      const pz = 0.62;
-      const socket = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.06), silverAccent);
+      const px = 0.22 + idx * 0.24;
+      const py = 0.02;
+      const pz = -0.59;
+      const socket = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.085, 0.045), silverAccent);
       socket.position.set(px, py, pz);
       group.add(socket);
-      portAnchors.set(p.id, new THREE.Vector3(px, py, pz + 0.04));
+      addLed(px, py + 0.075, pz - 0.01, 0x22c55e, true);
+      portAnchors.set(p.id, new THREE.Vector3(px, py, pz - 0.03));
     });
   } else if (device.category === 'network-switch') {
     // Enterprise Managed Switch 1U (7 parts)
@@ -3077,16 +3825,39 @@ export function buildHardwareDeviceRig(device: HardwareDevice, maxAniso: number)
     addLed(-0.78, 0.05, 0.58, 0x38bdf8, true);
     addLed(-0.68, 0.05, 0.58, 0xf59e0b, true);
 
-    const portCount = device.ports.length;
-    device.ports.forEach((p, idx) => {
-      const span = Math.min(1.32, Math.max(0.4, (portCount - 1) * 0.12));
-      const px = portCount === 1 ? 0.15 : 0.15 - span / 2 + (idx / (portCount - 1)) * span;
-      const py = -0.02;
-      const pz = 0.59;
-      const jack = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.04), silverAccent);
+    // Rear Trunk / Backbone Uplink Port Plate on Switch
+    const rearSwPlate = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.22, 0.03), brushedMetal);
+    rearSwPlate.position.set(0, 0, -0.545);
+    group.add(rearSwPlate);
+
+    const rearPorts = device.ports.filter((p) => p.kind === 'trunk' || p.kind === 'wan' || p.kind === 'lan');
+    const frontPorts = device.ports.filter((p) => p.kind !== 'trunk' && p.kind !== 'wan' && p.kind !== 'lan');
+
+    // Keep front PoE / access strip jacks visible for access ports & workstations
+    const frontVisualCount = Math.max(frontPorts.length, 6);
+    for (let i = 0; i < frontVisualCount; i++) {
+      const span = Math.min(1.32, Math.max(0.45, (frontVisualCount - 1) * 0.11));
+      const px = frontVisualCount === 1 ? 0.15 : 0.15 - span / 2 + (i / (frontVisualCount - 1)) * span;
+      const jack = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.075, 0.04), silverAccent);
+      jack.position.set(px, -0.02, 0.59);
+      group.add(jack);
+      if (i < frontPorts.length) {
+        portAnchors.set(frontPorts[i].id, new THREE.Vector3(px, -0.02, 0.62));
+      }
+    }
+
+    // Rear trunk / server uplink jacks (receive distributed cables from upper switch & PABX rear)
+    rearPorts.forEach((p, idx) => {
+      const count = rearPorts.length;
+      const span = Math.min(1.16, Math.max(0.28, (count - 1) * 0.24));
+      const px = count === 1 ? 0 : -span / 2 + (idx / (count - 1)) * span;
+      const py = 0.0;
+      const pz = -0.565;
+      const jack = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.085, 0.04), silverAccent);
       jack.position.set(px, py, pz);
       group.add(jack);
-      portAnchors.set(p.id, new THREE.Vector3(px, py, pz + 0.03));
+      addLed(px, py + 0.065, pz - 0.015, 0x38bdf8, true);
+      portAnchors.set(p.id, new THREE.Vector3(px, py, pz - 0.03));
     });
   } else if (device.category === 'provider-trunk') {
     // Telkom SIP Gateway ONT OR Analog 8-Port Box

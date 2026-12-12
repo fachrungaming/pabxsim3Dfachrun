@@ -54,6 +54,8 @@ interface ProjectedLabel {
   powered: boolean;
   selected: boolean;
   ringing: boolean;
+  incomingCaller?: string;
+  connectedPeer?: string;
   registered?: boolean;
 }
 
@@ -156,11 +158,62 @@ export const LabCanvas3D: React.FC = () => {
   const selectDevice = usePbxStore((s) => s.selectDevice);
   const selectedDeviceId = usePbxStore((s) => s.selectedDeviceId);
   const phones = usePbxStore((s) => s.phones);
+  const extensions = usePbxStore((s) => s.extensions);
+  const activeCalls = usePbxStore((s) => s.activeCalls);
   const togglePhoneOffHook = usePbxStore((s) => s.togglePhoneOffHook);
+  const answerCallOnPhone = usePbxStore((s) => s.answerCallOnPhone);
+  const hangupOnPhone = usePbxStore((s) => s.hangupOnPhone);
 
   const activeOffHookPhone = phones.find((p) => p.offHook);
   const selectedPhone = phones.find((p) => p.deviceId === selectedDeviceId);
-  const hudPhone = activeOffHookPhone || selectedPhone;
+  const ringingPhone = phones.find((p) => {
+    const sub = p.subscriberNumber.trim();
+    return (
+      !!sub &&
+      activeCalls.some(
+        (c) => (c.status === 'ringing' || c.status === 'recall') && c.targetExtensions.includes(sub)
+      )
+    );
+  });
+  const hudPhone = activeOffHookPhone || selectedPhone || ringingPhone;
+
+  const formatCallParty = (num: string, fallbackName?: string) => {
+    const cleanNum = num.trim();
+    const extDisp = cleanNum ? extensions.find((e) => e.callno === cleanNum)?.displayName : undefined;
+    const name = (extDisp || fallbackName || '').trim();
+    if (name && name.toLowerCase() !== cleanNum.toLowerCase()) {
+      return `${cleanNum} (${name})`;
+    }
+    return cleanNum || name;
+  };
+
+  const hudSub = hudPhone?.subscriberNumber.trim() || '';
+  const hudIncomingCall = hudSub
+    ? activeCalls.find(
+        (c) => (c.status === 'ringing' || c.status === 'recall') && c.targetExtensions.includes(hudSub)
+      )
+    : undefined;
+  const hudConnectedCall = hudSub
+    ? activeCalls.find(
+        (c) =>
+          c.status === 'connected' &&
+          (c.callerNumber === hudSub ||
+            c.connectedExtension === hudSub ||
+            (!c.connectedExtension && c.calleeNumber === hudSub) ||
+            c.conferenceParty === hudSub)
+      )
+    : undefined;
+  const hudIncomingCaller = hudIncomingCall
+    ? formatCallParty(hudIncomingCall.callerNumber, hudIncomingCall.callerName)
+    : '';
+  const hudConnectedPeer = hudConnectedCall
+    ? hudConnectedCall.callerNumber === hudSub
+      ? formatCallParty(
+          hudConnectedCall.connectedExtension || hudConnectedCall.calleeNumber,
+          hudConnectedCall.calleeName
+        )
+      : formatCallParty(hudConnectedCall.callerNumber, hudConnectedCall.callerName)
+    : '';
 
   useEffect(() => {
     const container = mountRef.current;
@@ -261,7 +314,20 @@ export const LabCanvas3D: React.FC = () => {
       roomControls,
       zoneLights,
       switchLedMats,
+      pabxRackDoorPivot,
     } = buildLabRoomEnvironment(scene, maxAniso);
+    let pabxRackOpen = false;
+    const syncRackDoorLabels = () => {
+      const lbl = pabxRackOpen
+        ? 'Rak Server PABX (Terbuka) · Klik untuk Tutup Pintu'
+        : 'Rak Server PABX (Tertutup) · Klik untuk Buka Pintu';
+      for (let i = 0; i < roomControls.length; i++) {
+        if (roomControls[i].actionType === 'rack-door-toggle') {
+          roomControls[i].label = lbl;
+        }
+      }
+    };
+    syncRackDoorLabels();
 
     // Subtle floor target reticle & click pulse ring for floor-click POV teleport
     const floorReticleGroup = new THREE.Group();
@@ -367,25 +433,106 @@ export const LabCanvas3D: React.FC = () => {
         const pB = portWorldPositions.get(c.toPortId);
         if (!pA || !pB) return;
 
-        // Clean architectural cable routing with gentle sag/arc
-        const mid1 = pA.clone().lerp(pB, 0.28);
-        const mid2 = pA.clone().lerp(pB, 0.72);
-        const isRackToRack = pA.z < -2.0 && pB.z < -2.0;
-        const arcOffset = ((idx % 5) - 2) * 0.08;
-        if (isRackToRack) {
-          mid1.y = Math.max(mid1.y, 2.95) + arcOffset;
-          mid2.y = Math.max(mid2.y, 2.95) + arcOffset;
+        const devA = c.fromPortId.split(':')[0];
+        const devB = c.toPortId.split(':')[0];
+        const laneIdx = (idx % 5) - 2;
+        const laneX = laneIdx * 0.042;
+        const laneY = ((idx % 3) - 1) * 0.018;
+
+        let pts: THREE.Vector3[];
+
+        const isPabxToSwitch =
+          (devA.startsWith('pabx-') && devB.startsWith('sw-')) ||
+          (devB.startsWith('pabx-') && devA.startsWith('sw-'));
+        const isSwitchToSwitch = devA.startsWith('sw-') && devB.startsWith('sw-');
+        const isSipToArteri =
+          (devA === 'sip-trunk' && devB === 'sw-arteri') ||
+          (devB === 'sip-trunk' && devA === 'sw-arteri');
+        const isPabxToMdf =
+          (devA.startsWith('pabx-') && devB === 'mdf-lama') ||
+          (devB.startsWith('pabx-') && devA === 'mdf-lama');
+
+        if (isPabxToSwitch) {
+          const fromIsServer = devA.startsWith('pabx-');
+          const srvPt = (fromIsServer ? pA : pB).clone();
+          const swPt = (fromIsServer ? pB : pA).clone();
+          const ordered = [
+            srvPt,
+            new THREE.Vector3(-4.52 + laneX, srvPt.y + 0.03, -4.07),
+            new THREE.Vector3(-4.52 + laneX, 2.8, -4.05),
+            new THREE.Vector3(-4.52 + laneX, 3.23 + laneY, -4.04),
+            new THREE.Vector3(-2.36 + laneX, 3.23 + laneY, -4.04),
+            new THREE.Vector3(-2.36 + laneX, 2.48, -4.01),
+            new THREE.Vector3(swPt.x, swPt.y + 0.04, -4.03),
+            swPt,
+          ];
+          pts = fromIsServer ? ordered : ordered.reverse();
+        } else if (isSwitchToSwitch) {
+          pts = [
+            pA.clone(),
+            new THREE.Vector3(pA.x, pA.y - 0.03, -4.04),
+            new THREE.Vector3(pB.x, pB.y + 0.05, -4.04),
+            pB.clone(),
+          ];
+        } else if (isSipToArteri) {
+          const fromIsSip = devA === 'sip-trunk';
+          const sipPt = (fromIsSip ? pA : pB).clone();
+          const swPt = (fromIsSip ? pB : pA).clone();
+          const ordered = [
+            sipPt,
+            new THREE.Vector3(-8.2, 2.32, -4.06),
+            new THREE.Vector3(-8.0, 3.25, -4.06),
+            new THREE.Vector3(-2.36, 3.25, -4.06),
+            new THREE.Vector3(swPt.x, swPt.y + 0.04, -4.04),
+            swPt,
+          ];
+          pts = fromIsSip ? ordered : ordered.reverse();
+        } else if (isPabxToMdf) {
+          const fromIsPabx = devA.startsWith('pabx-');
+          const pabxPt = (fromIsPabx ? pA : pB).clone();
+          const mdfPt = (fromIsPabx ? pB : pA).clone();
+          const ordered = [
+            pabxPt,
+            new THREE.Vector3(-4.44, pabxPt.y + 0.04, -4.11),
+            new THREE.Vector3(-4.44, 3.22, -4.15),
+            new THREE.Vector3(4.95, 3.22, -4.15),
+            new THREE.Vector3(mdfPt.x, mdfPt.y + 0.14, -4.18),
+            mdfPt,
+          ];
+          pts = fromIsPabx ? ordered : ordered.reverse();
+        } else if (devA.startsWith('sw-') || devB.startsWith('sw-')) {
+          const fromIsSw = devA.startsWith('sw-');
+          const swPt = (fromIsSw ? pA : pB).clone();
+          const epPt = (fromIsSw ? pB : pA).clone();
+          const ductX = epPt.x < -1.4 ? -2.44 : -0.36;
+          const floorY = 0.06 + (idx % 4) * 0.018;
+          const ordered = [
+            swPt,
+            new THREE.Vector3(ductX, swPt.y - 0.03, -2.84),
+            new THREE.Vector3(ductX, floorY, -2.84),
+            new THREE.Vector3(epPt.x + laneX, floorY, -2.1),
+            new THREE.Vector3(epPt.x + laneX, floorY, epPt.z - 0.25),
+            epPt,
+          ];
+          pts = fromIsSw ? ordered : ordered.reverse();
         } else {
-          mid1.y = 0.25 + (idx % 4) * 0.04;
-          mid2.y = 0.25 + (idx % 4) * 0.04;
-          mid1.x += arcOffset;
-          mid2.x -= arcOffset;
+          const mid1 = pA.clone().lerp(pB, 0.3);
+          const mid2 = pA.clone().lerp(pB, 0.7);
+          const isBackWall = pA.z < -2.0 && pB.z < -2.0;
+          if (isBackWall) {
+            mid1.y = Math.max(pA.y, pB.y) + 0.18;
+            mid2.y = Math.max(pA.y, pB.y) + 0.18;
+          } else {
+            mid1.y = 0.07 + (idx % 3) * 0.02;
+            mid2.y = 0.07 + (idx % 3) * 0.02;
+          }
+          pts = [pA.clone(), mid1, mid2, pB.clone()];
         }
 
-        const curve = new THREE.CatmullRomCurve3([pA.clone(), mid1, mid2, pB.clone()]);
+        const curve = new THREE.CatmullRomCurve3(pts);
         cableCurves.set(c.id, curve);
 
-        const tubeGeo = new THREE.TubeGeometry(curve, 24, c.type === 'rj11' ? 0.022 : 0.028, 6, false);
+        const tubeGeo = new THREE.TubeGeometry(curve, 44, c.type === 'rj11' ? 0.02 : 0.025, 6, false);
         const hex = CABLE_COLOR_HEX[c.color] || '#38bdf8';
         const tubeMat = new THREE.MeshStandardMaterial({
           color: hex,
@@ -463,6 +610,12 @@ export const LabCanvas3D: React.FC = () => {
       candidateControlMeshes.length = 0;
       for (let i = 0; i < boxHits.length; i++) {
         const devId = boxHits[i].object.userData.deviceId as string | undefined;
+        if (
+          !pabxRackOpen &&
+          (devId === 'pabx-ex' || devId === 'pabx-dc' || devId === 'pabx-cab')
+        ) {
+          continue;
+        }
         const rig = devId ? rigs.get(devId) : undefined;
         if (rig && rig.interactiveControls.length > 0) {
           for (let j = 0; j < rig.interactiveControls.length; j++) {
@@ -579,8 +732,65 @@ export const LabCanvas3D: React.FC = () => {
       showToast(`POV diarahkan ke atas lantai (X ${px.toFixed(1)}, Z ${pz.toFixed(1)})`);
     };
 
+    const getEditableLaptopInput = (): HTMLInputElement | HTMLTextAreaElement | null => {
+      const aside = document.querySelector('aside');
+      if (!aside) return null;
+      const activeEl = document.activeElement;
+      if (activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement) {
+        if (aside.contains(activeEl) && !activeEl.disabled && !activeEl.readOnly) {
+          return activeEl;
+        }
+      }
+      const candidates = aside.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+        'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="date"]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly])'
+      );
+      for (const el of candidates) {
+        if (el.offsetParent !== null) return el;
+      }
+      return null;
+    };
+
+    const insertTextIntoLaptopInput = (text: string): boolean => {
+      const el = getEditableLaptopInput();
+      if (!el) return false;
+      const start = el.selectionStart ?? el.value.length;
+      const end = el.selectionEnd ?? el.value.length;
+      const nextVal = el.value.slice(0, start) + text + el.value.slice(end);
+      const proto =
+        el instanceof HTMLTextAreaElement
+          ? HTMLTextAreaElement.prototype
+          : HTMLInputElement.prototype;
+      const nativeSetter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+      if (nativeSetter) {
+        nativeSetter.call(el, nextVal);
+      } else {
+        el.value = nextVal;
+      }
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.focus({ preventScroll: true });
+      const caret = start + text.length;
+      try {
+        el.setSelectionRange(caret, caret);
+      } catch {
+        // Ignore selectionRange on input types that do not support it
+      }
+      return true;
+    };
+
     const executeControlAction = (ctrl: InteractiveControl) => {
       const st = usePbxStore.getState();
+
+      if (ctrl.actionType === 'rack-door-toggle') {
+        audioEngine.playMechanicalClick(true);
+        pabxRackOpen = !pabxRackOpen;
+        syncRackDoorLabels();
+        showToast(
+          pabxRackOpen
+            ? 'Pintu Rak PABX dibuka — klik unit PABX atau klik pintu untuk menutup'
+            : 'Pintu Rak PABX ditutup'
+        );
+        return;
+      }
 
       if (ctrl.actionType === 'room-light-toggle') {
         audioEngine.playMechanicalClick(true);
@@ -630,7 +840,22 @@ export const LabCanvas3D: React.FC = () => {
 
       if (ctrl.actionType === 'laptop-key') {
         audioEngine.playMechanicalClick(false);
-        showToast(`${devName}: ${ctrl.label} ditekan`);
+        if (!isDevicePowered(ctrl.deviceId, st.power)) {
+          showToast(`${devName} dalam keadaan OFF`);
+          return;
+        }
+        const keyChar = (ctrl.payload || '').replace(/^key-/, '').slice(0, 1);
+        if (keyChar) {
+          const typedNow = insertTextIntoLaptopInput(keyChar);
+          if (!typedNow) {
+            requestAnimationFrame(() => {
+              insertTextIntoLaptopInput(keyChar);
+            });
+          }
+          showToast(`${devName}: Mengetik [${keyChar.toUpperCase()}]`);
+        } else {
+          showToast(`${devName}: ${ctrl.label} ditekan`);
+        }
         return;
       }
 
@@ -647,6 +872,24 @@ export const LabCanvas3D: React.FC = () => {
           st.setBillingLoggedIn(true);
           showToast('PC Billing: Login Portal Billing (@fachrunhdyt) berhasil');
         } else {
+          requestAnimationFrame(() => {
+            const el = getEditableLaptopInput();
+            if (el) {
+              if (el.form) {
+                el.form.requestSubmit();
+              } else {
+                el.dispatchEvent(
+                  new KeyboardEvent('keydown', {
+                    key: 'Enter',
+                    code: 'Enter',
+                    bubbles: true,
+                    cancelable: true,
+                  })
+                );
+              }
+              el.focus({ preventScroll: true });
+            }
+          });
           showToast(`${devName}: Tombol [ENTER] ditekan`);
         }
         return;
@@ -843,6 +1086,18 @@ export const LabCanvas3D: React.FC = () => {
       if (hitCtrl) {
         activeDownControl = hitCtrl;
         hitCtrl.isDown = true;
+        if (hitCtrl.actionType === 'laptop-key' || hitCtrl.actionType === 'laptop-enter') {
+          e.preventDefault();
+        }
+      }
+    };
+
+    const onMouseDown = (e: MouseEvent) => {
+      if (
+        activeDownControl &&
+        (activeDownControl.actionType === 'laptop-key' || activeDownControl.actionType === 'laptop-enter')
+      ) {
+        e.preventDefault();
       }
     };
 
@@ -914,8 +1169,24 @@ export const LabCanvas3D: React.FC = () => {
       if (boxHits.length > 0) {
         const deviceId = boxHits[0].object.userData.deviceId as string;
         if (deviceId) {
+          if (
+            !pabxRackOpen &&
+            (deviceId === 'pabx-ex' || deviceId === 'pabx-dc' || deviceId === 'pabx-cab')
+          ) {
+            audioEngine.playMechanicalClick(true);
+            pabxRackOpen = true;
+            syncRackDoorLabels();
+            showToast('Pintu Rak PABX dibuka — klik unit PABX atau klik pintu untuk menutup');
+            return;
+          }
           usePbxStore.getState().selectDevice(deviceId, true);
           focusOnDevice(deviceId);
+          if (deviceId === 'pc-maint' || deviceId === 'pc-operator' || deviceId === 'pc-billing') {
+            requestAnimationFrame(() => {
+              const el = getEditableLaptopInput();
+              el?.focus({ preventScroll: true });
+            });
+          }
         }
         return;
       }
@@ -927,6 +1198,7 @@ export const LabCanvas3D: React.FC = () => {
     };
 
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('mousedown', onMouseDown);
     renderer.domElement.addEventListener('pointermove', onPointerMove);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
 
@@ -953,6 +1225,8 @@ export const LabCanvas3D: React.FC = () => {
 
     // Reference-cached state snapshots for zero-GC, high-FPS tick execution
     const ringingExts = new Set<string>();
+    const ringingCallerByExt = new Map<string, string>();
+    const connectedPeerByExt = new Map<string, string>();
     const phoneByDeviceId = new Map<string, (typeof phones)[number]>();
     const extByCallno = new Map<string, ReturnType<typeof usePbxStore.getState>['extensions'][number]>();
     let cachedActiveCallsRef: unknown = null;
@@ -1120,14 +1394,55 @@ export const LabCanvas3D: React.FC = () => {
       rimLight.intensity = THREE.MathUtils.damp(rimLight.intensity, targetRim, 8, dt);
 
       // Sync reference-cached Maps & Reachability ONLY when store slices change (zero per-frame GC!)
-      if (state.activeCalls !== cachedActiveCallsRef) {
+      const extsChanged = state.extensions !== cachedExtensionsRef;
+      if (extsChanged) {
+        cachedExtensionsRef = state.extensions;
+        extByCallno.clear();
+        for (let i = 0; i < state.extensions.length; i++) {
+          extByCallno.set(state.extensions[i].callno, state.extensions[i]);
+        }
+      }
+      if (state.activeCalls !== cachedActiveCallsRef || extsChanged) {
         cachedActiveCallsRef = state.activeCalls;
         ringingExts.clear();
+        ringingCallerByExt.clear();
+        connectedPeerByExt.clear();
         for (let i = 0; i < state.activeCalls.length; i++) {
           const c = state.activeCalls[i];
-          if (c.status === 'ringing') {
+          const callerDisp = extByCallno.get(c.callerNumber)?.displayName || c.callerName || '';
+          const callerIdentity =
+            callerDisp && callerDisp.toLowerCase() !== c.callerNumber.toLowerCase()
+              ? `${c.callerNumber} ${callerDisp}`
+              : c.callerNumber;
+
+          if (c.status === 'ringing' || c.status === 'recall') {
             for (let j = 0; j < c.targetExtensions.length; j++) {
-              ringingExts.add(c.targetExtensions[j]);
+              const tgt = c.targetExtensions[j];
+              ringingExts.add(tgt);
+              if (!ringingCallerByExt.has(tgt)) {
+                ringingCallerByExt.set(tgt, callerIdentity);
+              }
+            }
+          } else if (c.status === 'connected') {
+            const ansExt = c.connectedExtension || c.calleeNumber;
+            const ansDisp =
+              (c.connectedExtension && extByCallno.get(c.connectedExtension)?.displayName) ||
+              extByCallno.get(ansExt)?.displayName ||
+              c.calleeName ||
+              '';
+            const ansIdentity =
+              ansDisp && ansDisp.toLowerCase() !== ansExt.toLowerCase()
+                ? `${ansExt} ${ansDisp}`
+                : ansExt;
+
+            if (c.callerNumber) {
+              connectedPeerByExt.set(c.callerNumber, ansIdentity);
+            }
+            if (ansExt) {
+              connectedPeerByExt.set(ansExt, callerIdentity);
+            }
+            if (c.conferenceParty) {
+              connectedPeerByExt.set(c.conferenceParty, callerIdentity);
             }
           }
         }
@@ -1137,13 +1452,6 @@ export const LabCanvas3D: React.FC = () => {
         phoneByDeviceId.clear();
         for (let i = 0; i < state.phones.length; i++) {
           phoneByDeviceId.set(state.phones[i].deviceId, state.phones[i]);
-        }
-      }
-      if (state.extensions !== cachedExtensionsRef) {
-        cachedExtensionsRef = state.extensions;
-        extByCallno.clear();
-        for (let i = 0; i < state.extensions.length; i++) {
-          extByCallno.set(state.extensions[i].callno, state.extensions[i]);
         }
       }
       if (state.cables !== cachedReachCablesRef || state.power !== cachedReachPowerRef) {
@@ -1259,7 +1567,9 @@ export const LabCanvas3D: React.FC = () => {
           const extNumber = ph.subscriberNumber.trim() || '----';
           const isUnconfigured = !ph.subscriberNumber.trim() && !ph.ipAddress.trim() && !ph.serverIp.trim();
           const extName = isUnconfigured ? 'KOSONG / BELUM DIINSTAL' : ext?.displayName || ph.name;
-          const lcdKey = `${clockSecKey}|${powered ? 1 : 0}|${isRinging ? 1 : 0}|${ph.offHook ? 1 : 0}|${ph.dialBuffer}|${reg.registered ? 1 : 0}|${extNumber}|${extName}`;
+          const incomingCaller = isRinging ? ringingCallerByExt.get(ph.subscriberNumber) || '' : '';
+          const connectedPeer = powered ? connectedPeerByExt.get(ph.subscriberNumber) || '' : '';
+          const lcdKey = `${clockSecKey}|${powered ? 1 : 0}|${isRinging ? 1 : 0}|${incomingCaller}|${connectedPeer}|${ph.offHook ? 1 : 0}|${ph.dialBuffer}|${reg.registered ? 1 : 0}|${extNumber}|${extName}`;
           if (rig.phoneLcd.lastKey !== lcdKey) {
             rig.phoneLcd.lastKey = lcdKey;
             drawOpenStage15TLcd(rig.phoneLcd.ctx, rig.phoneLcd.canvas.width, rig.phoneLcd.canvas.height, {
@@ -1270,6 +1580,8 @@ export const LabCanvas3D: React.FC = () => {
               powered,
               registered: reg.registered,
               ringing: isRinging,
+              incomingCaller,
+              connectedPeer,
               offHook: ph.offHook,
               dialBuffer: ph.dialBuffer,
             });
@@ -1597,6 +1909,20 @@ export const LabCanvas3D: React.FC = () => {
       }
       prevPoolCount = poolIdx;
 
+      const targetDoorRot = pabxRackOpen ? -1.72 : 0;
+      if (Math.abs(targetDoorRot - pabxRackDoorPivot.rotation.y) > 0.002) {
+        pabxRackDoorPivot.rotation.y = THREE.MathUtils.damp(
+          pabxRackDoorPivot.rotation.y,
+          targetDoorRot,
+          9.5,
+          dt
+        );
+        shadowDirty = true;
+      } else if (pabxRackDoorPivot.rotation.y !== targetDoorRot) {
+        pabxRackDoorPivot.rotation.y = targetDoorRot;
+        shadowDirty = true;
+      }
+
       if (shadowDirty && !isSoftwareGl) {
         renderer.shadowMap.needsUpdate = true;
         shadowDirty = false;
@@ -1649,7 +1975,9 @@ export const LabCanvas3D: React.FC = () => {
           const selected = state.selectedDeviceId === dev.id;
           const extNumLabel = ph?.subscriberNumber.trim() || '';
           const extDispLabel = extNumLabel ? extByCallno.get(extNumLabel)?.displayName || '' : '';
-          metaSig += `${dev.id}:${powered ? 1 : 0}:${selected ? 1 : 0}:${isRinging ? 1 : 0}:${reg === undefined ? 2 : reg ? 1 : 0}:${extNumLabel}:${extDispLabel};`;
+          const incCallerLabel = isRinging && extNumLabel ? ringingCallerByExt.get(extNumLabel) || '' : '';
+          const connPeerLabel = powered && extNumLabel ? connectedPeerByExt.get(extNumLabel) || '' : '';
+          metaSig += `${dev.id}:${powered ? 1 : 0}:${selected ? 1 : 0}:${isRinging ? 1 : 0}:${incCallerLabel}:${connPeerLabel}:${reg === undefined ? 2 : reg ? 1 : 0}:${extNumLabel}:${extDispLabel};`;
         }
 
         if (metaSig !== lastLabelMetaSig) {
@@ -1670,7 +1998,11 @@ export const LabCanvas3D: React.FC = () => {
             const sy = ((-_vec3A.y + 1) / 2) * h;
             const ph = phoneByDeviceId.get(dev.id);
             const reg = ph ? isPhoneRegistered(ph, state).registered : undefined;
+            const powered = isDevicePowered(dev.id, state.power);
             const isRinging = !!(ph && ringingExts.has(ph.subscriberNumber));
+            const subNum = ph?.subscriberNumber.trim() || '';
+            const incomingCaller = isRinging && subNum ? ringingCallerByExt.get(subNum) || '' : '';
+            const connectedPeer = powered && subNum ? connectedPeerByExt.get(subNum) || '' : '';
             let labelShort = dev.shortName;
             if (ph && dev.id.startsWith('phone-new-')) {
               const slotIdx = dev.id.replace('phone-new-', '');
@@ -1688,9 +2020,11 @@ export const LabCanvas3D: React.FC = () => {
               x: sx,
               y: sy,
               visible: inFront && sx > 20 && sx < w - 20 && sy > 20 && sy < h - 20,
-              powered: isDevicePowered(dev.id, state.power),
+              powered,
               selected: state.selectedDeviceId === dev.id,
               ringing: isRinging,
+              incomingCaller: incomingCaller || undefined,
+              connectedPeer: connectedPeer || undefined,
               registered: reg,
             });
           }
@@ -1715,6 +2049,7 @@ export const LabCanvas3D: React.FC = () => {
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('mousedown', onMouseDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       liveHandsetCord.geometry.dispose();
@@ -1763,23 +2098,51 @@ export const LabCanvas3D: React.FC = () => {
         </div>
       )}
 
-      {/* Quick Handset Lift/Lower Action for Selected or Off-Hook OpenStage 15 T Phone */}
+      {/* Quick Handset Lift/Lower & Call Status Action for Selected or Active OpenStage 15 T Phone */}
       {hudPhone && (
         <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-slate-700 bg-slate-900/95 px-3 py-1.5 shadow-lg">
           <span className="font-mono text-xs font-semibold text-slate-200">
             {hudPhone.subscriberNumber.trim() ? `Ext ${hudPhone.subscriberNumber}` : hudPhone.name}
           </span>
-          <button
-            type="button"
-            onClick={() => togglePhoneOffHook(hudPhone.id)}
-            className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-              hudPhone.offHook
-                ? 'bg-rose-600 text-white hover:bg-rose-500'
-                : 'bg-emerald-600 text-white hover:bg-emerald-500'
-            }`}
-          >
-            {hudPhone.offHook ? 'Tutup Gagang (On-Hook)' : 'Angkat Gagang (Off-Hook)'}
-          </button>
+          {hudIncomingCaller && (
+            <span className="rounded bg-amber-500/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-300">
+              Masuk: {hudIncomingCaller}
+            </span>
+          )}
+          {!hudIncomingCaller && hudConnectedPeer && (
+            <span className="rounded bg-emerald-500/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
+              Terhubung: {hudConnectedPeer}
+            </span>
+          )}
+          {hudIncomingCall ? (
+            <button
+              type="button"
+              onClick={() => answerCallOnPhone(hudPhone.id)}
+              className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-emerald-500"
+            >
+              Angkat ({hudIncomingCaller})
+            </button>
+          ) : hudConnectedCall ? (
+            <button
+              type="button"
+              onClick={() => hangupOnPhone(hudPhone.id)}
+              className="rounded-md bg-rose-600 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-rose-500"
+            >
+              Tutup ({hudConnectedPeer})
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => togglePhoneOffHook(hudPhone.id)}
+              className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+                hudPhone.offHook
+                  ? 'bg-rose-600 text-white hover:bg-rose-500'
+                  : 'bg-emerald-600 text-white hover:bg-emerald-500'
+              }`}
+            >
+              {hudPhone.offHook ? 'Tutup Gagang (On-Hook)' : 'Angkat Gagang (Off-Hook)'}
+            </button>
+          )}
         </div>
       )}
 
@@ -1804,6 +2167,8 @@ export const LabCanvas3D: React.FC = () => {
               className={`pointer-events-auto absolute top-0 left-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
                 lbl.ringing
                   ? 'border-amber-400 bg-amber-950/95 text-amber-200'
+                  : lbl.connectedPeer
+                  ? 'border-emerald-400 bg-emerald-950/95 text-emerald-100'
                   : lbl.selected
                   ? 'border-sky-400 bg-sky-950/95 text-sky-100'
                   : lbl.powered
@@ -1812,7 +2177,14 @@ export const LabCanvas3D: React.FC = () => {
               }`}
             >
               <span>{lbl.shortName}</span>
-              {lbl.ringing && <span className="ml-1 text-amber-300">· RING</span>}
+              {lbl.ringing && (
+                <span className="ml-1 text-amber-300">
+                  · {lbl.incomingCaller ? `MASUK: ${lbl.incomingCaller}` : 'RING'}
+                </span>
+              )}
+              {!lbl.ringing && lbl.connectedPeer && (
+                <span className="ml-1 text-emerald-300">· {`TERHUBUNG: ${lbl.connectedPeer}`}</span>
+              )}
               {!lbl.powered && <span className="ml-1 text-rose-400">· OFF</span>}
               {lbl.powered && lbl.registered === false && (
                 <span className="ml-1 text-amber-400">· UNREG</span>

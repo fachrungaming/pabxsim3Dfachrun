@@ -401,6 +401,8 @@ export interface CdrRecord {
   durationSec: number;
   callCategory: 'Internal' | 'Local' | 'National' | 'International' | 'Incoming DID' | 'Analog Trunk' | 'Mobile';
   costIdr: number;
+  billingMode?: 'Per Second' | 'Free';
+  ratePerSecIdr?: number;
   status: 'Answered' | 'Rejected (Blacklist)' | 'Rejected (COS)' | 'Rejected (No License)' | 'Missed';
 }
 

@@ -74,53 +74,84 @@ function hasRole(user: WbmAccount | null, minRole: WbmRole): boolean {
   return ROLE_RANK[user.role] >= ROLE_RANK[minRole];
 }
 
+const WizardFrame: React.FC<{
+  title: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}> = ({ title, children, footer }) => (
+  <div className="bg-white border border-[#b9c0c7] shadow-sm rounded-[3px] overflow-hidden">
+    <div className="bg-[#8dc63f] text-white px-2.5 py-1.5 flex items-center justify-between">
+      <span className="text-[11px] font-bold tracking-tight truncate">{title}</span>
+      <span className="w-4 h-4 rounded-[2px] bg-[#c9302c] text-white text-[10px] font-bold flex items-center justify-center leading-none">
+        ×
+      </span>
+    </div>
+    <div className="p-2.5 text-[#22252a]">{children}</div>
+    {footer && (
+      <div className="px-2.5 py-1.5 bg-[#f0f2f5] border-t border-[#d4d8dd] flex items-center justify-between gap-2">
+        {footer}
+      </div>
+    )}
+  </div>
+);
+
+const WbmUptimeClock: React.FC = () => {
+  const uptimeSeconds = usePbxStore((s) => s.uptimeSeconds);
+  const days = Math.floor(uptimeSeconds / 86400);
+  const h = Math.floor((uptimeSeconds % 86400) / 3600);
+  const m = Math.floor((uptimeSeconds % 3600) / 60);
+  const s = uptimeSeconds % 60;
+  return (
+    <div className="font-mono text-right tabular-nums">
+      {days}d {String(h).padStart(2, '0')}:{String(m).padStart(2, '0')}:{String(s).padStart(2, '0')}
+    </div>
+  );
+};
+
 export const WbmSimulator: React.FC = () => {
-  const {
-    power,
-    cables,
-    uptimeSeconds,
-    wbmAccounts,
-    wbmSessionUser,
-    wbmFailedAttempts,
-    wbmLockoutUntil,
-    extensions,
-    callGroups,
-    pickupGroups,
-    blacklist,
-    sipTrunk,
-    phones,
-    lastBackupTimestamp,
-    icmpPingHistory,
-    activeFaultLabel,
-    lastCallNotice,
-    cloudServices,
-    licenseQuota,
-    multiNodeSyncStatus,
-    mobileRules,
-    wbmLogin,
-    wbmLogout,
-    resetWbmLockout,
-    createWbmAccount,
-    updateWbmAccount,
-    deleteWbmAccount,
-    upsertExtension,
-    deleteExtension,
-    updateKeyProgramming,
-    upsertCallGroup,
-    deleteCallGroup,
-    upsertPickupGroup,
-    deletePickupGroup,
-    updateBlacklist,
-    addBlacklistNumber,
-    removeBlacklistNumber,
-    updateSipTrunkSettings,
-    upsertMsnEntry,
-    deleteMsnEntry,
-    restartSipTrunk,
-    runIcmpPing,
-    setShowInfoModal,
-    openSopSimulation,
-  } = usePbxStore();
+  const power = usePbxStore((s) => s.power);
+  const cables = usePbxStore((s) => s.cables);
+  const wbmAccounts = usePbxStore((s) => s.wbmAccounts);
+  const wbmSessionUser = usePbxStore((s) => s.wbmSessionUser);
+  const wbmFailedAttempts = usePbxStore((s) => s.wbmFailedAttempts);
+  const wbmLockoutUntil = usePbxStore((s) => s.wbmLockoutUntil);
+  const extensions = usePbxStore((s) => s.extensions);
+  const callGroups = usePbxStore((s) => s.callGroups);
+  const pickupGroups = usePbxStore((s) => s.pickupGroups);
+  const blacklist = usePbxStore((s) => s.blacklist);
+  const sipTrunk = usePbxStore((s) => s.sipTrunk);
+  const phones = usePbxStore((s) => s.phones);
+  const lastBackupTimestamp = usePbxStore((s) => s.lastBackupTimestamp);
+  const icmpPingHistory = usePbxStore((s) => s.icmpPingHistory);
+  const activeFaultLabel = usePbxStore((s) => s.activeFaultLabel);
+  const lastCallNotice = usePbxStore((s) => s.lastCallNotice);
+  const cloudServices = usePbxStore((s) => s.cloudServices);
+  const licenseQuota = usePbxStore((s) => s.licenseQuota);
+  const multiNodeSyncStatus = usePbxStore((s) => s.multiNodeSyncStatus);
+  const mobileRules = usePbxStore((s) => s.mobileRules);
+  const wbmLogin = usePbxStore((s) => s.wbmLogin);
+  const wbmLogout = usePbxStore((s) => s.wbmLogout);
+  const resetWbmLockout = usePbxStore((s) => s.resetWbmLockout);
+  const createWbmAccount = usePbxStore((s) => s.createWbmAccount);
+  const updateWbmAccount = usePbxStore((s) => s.updateWbmAccount);
+  const deleteWbmAccount = usePbxStore((s) => s.deleteWbmAccount);
+  const upsertExtension = usePbxStore((s) => s.upsertExtension);
+  const deleteExtension = usePbxStore((s) => s.deleteExtension);
+  const updateKeyProgramming = usePbxStore((s) => s.updateKeyProgramming);
+  const upsertCallGroup = usePbxStore((s) => s.upsertCallGroup);
+  const deleteCallGroup = usePbxStore((s) => s.deleteCallGroup);
+  const upsertPickupGroup = usePbxStore((s) => s.upsertPickupGroup);
+  const deletePickupGroup = usePbxStore((s) => s.deletePickupGroup);
+  const updateBlacklist = usePbxStore((s) => s.updateBlacklist);
+  const addBlacklistNumber = usePbxStore((s) => s.addBlacklistNumber);
+  const removeBlacklistNumber = usePbxStore((s) => s.removeBlacklistNumber);
+  const updateSipTrunkSettings = usePbxStore((s) => s.updateSipTrunkSettings);
+  const upsertMsnEntry = usePbxStore((s) => s.upsertMsnEntry);
+  const deleteMsnEntry = usePbxStore((s) => s.deleteMsnEntry);
+  const restartSipTrunk = usePbxStore((s) => s.restartSipTrunk);
+  const runIcmpPing = usePbxStore((s) => s.runIcmpPing);
+  const setShowInfoModal = usePbxStore((s) => s.setShowInfoModal);
+  const openSopSimulation = usePbxStore((s) => s.openSopSimulation);
 
   // Login Form
   const [loginUser, setLoginUser] = useState('@fachrunhdyt');
@@ -230,14 +261,6 @@ export const WbmSimulator: React.FC = () => {
     const res = wbmLogin(loginUser, loginPass);
     setLoginFeedback(res.ok ? null : res.msg);
     if (res.ok) setTopSection('home');
-  };
-
-  const formatUptime = (sec: number) => {
-    const days = Math.floor(sec / 86400);
-    const h = Math.floor((sec % 86400) / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    const s = sec % 60;
-    return `${days}d ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
   const openEditExt = (ext: PbxExtension) => {
@@ -390,28 +413,6 @@ export const WbmSimulator: React.FC = () => {
   const isExpert = hasRole(wbmSessionUser, 'Expert');
   const isAdvanced = hasRole(wbmSessionUser, 'Advanced');
   const isEnhanced = hasRole(wbmSessionUser, 'Enhanced');
-
-  // Helper: Unify Lime-Green Wizard Card Header
-  const WizardFrame: React.FC<{
-    title: string;
-    children: React.ReactNode;
-    footer?: React.ReactNode;
-  }> = ({ title, children, footer }) => (
-    <div className="bg-white border border-[#b9c0c7] shadow-sm rounded-[3px] overflow-hidden">
-      <div className="bg-[#8dc63f] text-white px-2.5 py-1.5 flex items-center justify-between">
-        <span className="text-[11px] font-bold tracking-tight truncate">{title}</span>
-        <span className="w-4 h-4 rounded-[2px] bg-[#c9302c] text-white text-[10px] font-bold flex items-center justify-center leading-none">
-          ×
-        </span>
-      </div>
-      <div className="p-2.5 text-[#22252a]">{children}</div>
-      {footer && (
-        <div className="px-2.5 py-1.5 bg-[#f0f2f5] border-t border-[#d4d8dd] flex items-center justify-between gap-2">
-          {footer}
-        </div>
-      )}
-    </div>
-  );
 
   const selectedKpExt = extensions.find((e) => e.id === kpExtId) || extensions[0];
 
@@ -940,7 +941,7 @@ export const WbmSimulator: React.FC = () => {
                           {multiNodeSyncStatus}
                         </div>
                         <div className="text-[#9ca3af]">Uptime</div>
-                        <div className="font-mono text-right tabular-nums">{formatUptime(uptimeSeconds)}</div>
+                        <WbmUptimeClock />
                         <div className="text-[#9ca3af]">SDHC Health Status</div>
                         <div className="text-right text-[#a3e635] text-[10px]">
                           OK · {lastBackupTimestamp}

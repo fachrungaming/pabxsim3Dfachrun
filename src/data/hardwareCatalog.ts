@@ -781,6 +781,8 @@ export const INITIAL_CDR: CdrRecord[] = [
     durationSec: 48,
     callCategory: 'Internal',
     costIdr: 0,
+    billingMode: 'Free',
+    ratePerSecIdr: 0,
     status: 'Answered',
   },
   {
@@ -793,7 +795,9 @@ export const INITIAL_CDR: CdrRecord[] = [
     calleeName: 'Operator Bandara',
     durationSec: 112,
     callCategory: 'Incoming DID',
-    costIdr: 0,
+    costIdr: 2240,
+    billingMode: 'Per Second',
+    ratePerSecIdr: 20,
     status: 'Answered',
   },
   {
@@ -806,7 +810,9 @@ export const INITIAL_CDR: CdrRecord[] = [
     calleeName: 'External Local',
     durationSec: 65,
     callCategory: 'Local',
-    costIdr: 1450,
+    costIdr: 1300,
+    billingMode: 'Per Second',
+    ratePerSecIdr: 20,
     status: 'Answered',
   },
 ];

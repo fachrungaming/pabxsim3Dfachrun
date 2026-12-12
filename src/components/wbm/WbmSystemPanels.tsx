@@ -59,32 +59,30 @@ export const WbmSystemPanels: React.FC<Props> = ({
   isEnhanced,
   showToast,
 }) => {
-  const {
-    power,
-    cables,
-    extensions,
-    basicInstall,
-    ucSmart,
-    phonebook,
-    cloudServices,
-    licenseQuota,
-    lastBackupTimestamp,
-    backupSnapshots,
-    multiNodeSyncStatus,
-    updateBasicInstall,
-    clearSystemErrorLogs,
-    updateUcSmart,
-    addPhonebookEntry,
-    deletePhonebookEntry,
-    updateCloudServices,
-    setExtensionLicense,
-    activateLicenseQuota,
-    runDataBackup,
-    restoreBackupSnapshot,
-    importBackupJson,
-    forceMultiNodeSync,
-    restartSipTrunk,
-  } = usePbxStore();
+  const power = usePbxStore((s) => s.power);
+  const cables = usePbxStore((s) => s.cables);
+  const extensions = usePbxStore((s) => s.extensions);
+  const basicInstall = usePbxStore((s) => s.basicInstall);
+  const ucSmart = usePbxStore((s) => s.ucSmart);
+  const phonebook = usePbxStore((s) => s.phonebook);
+  const cloudServices = usePbxStore((s) => s.cloudServices);
+  const licenseQuota = usePbxStore((s) => s.licenseQuota);
+  const lastBackupTimestamp = usePbxStore((s) => s.lastBackupTimestamp);
+  const backupSnapshots = usePbxStore((s) => s.backupSnapshots);
+  const multiNodeSyncStatus = usePbxStore((s) => s.multiNodeSyncStatus);
+  const updateBasicInstall = usePbxStore((s) => s.updateBasicInstall);
+  const clearSystemErrorLogs = usePbxStore((s) => s.clearSystemErrorLogs);
+  const updateUcSmart = usePbxStore((s) => s.updateUcSmart);
+  const addPhonebookEntry = usePbxStore((s) => s.addPhonebookEntry);
+  const deletePhonebookEntry = usePbxStore((s) => s.deletePhonebookEntry);
+  const updateCloudServices = usePbxStore((s) => s.updateCloudServices);
+  const setExtensionLicense = usePbxStore((s) => s.setExtensionLicense);
+  const activateLicenseQuota = usePbxStore((s) => s.activateLicenseQuota);
+  const runDataBackup = usePbxStore((s) => s.runDataBackup);
+  const restoreBackupSnapshot = usePbxStore((s) => s.restoreBackupSnapshot);
+  const importBackupJson = usePbxStore((s) => s.importBackupJson);
+  const forceMultiNodeSync = usePbxStore((s) => s.forceMultiNodeSync);
+  const restartSipTrunk = usePbxStore((s) => s.restartSipTrunk);
 
   const [basicTab, setBasicTab] = useState<'initial' | 'basic' | 'net' | 'errors'>('initial');
   const [dirName, setDirName] = useState('');

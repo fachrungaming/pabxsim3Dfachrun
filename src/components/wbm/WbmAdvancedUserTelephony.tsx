@@ -51,32 +51,30 @@ const WizardFrame: React.FC<{
 );
 
 export const WbmAdvancedUserTelephony: React.FC<Props> = ({ sub, showToast }) => {
-  const {
-    extensions,
-    cosSystem,
-    callForwardings,
-    teams,
-    mobileRules,
-    execSecRules,
-    ucdQueues,
-    attendantSettings,
-    activeCalls,
-    upsertExtension,
-    resetExtLockCode,
-    updateCosSystem,
-    upsertCallForwarding,
-    deleteCallForwarding,
-    upsertTeam,
-    deleteTeam,
-    upsertMobileRule,
-    deleteMobileRule,
-    upsertExecSec,
-    deleteExecSec,
-    upsertUcdQueue,
-    toggleUcdAgentLogin,
-    updateAttendantSettings,
-    importStationProfiles,
-  } = usePbxStore();
+  const extensions = usePbxStore((s) => s.extensions);
+  const cosSystem = usePbxStore((s) => s.cosSystem);
+  const callForwardings = usePbxStore((s) => s.callForwardings);
+  const teams = usePbxStore((s) => s.teams);
+  const mobileRules = usePbxStore((s) => s.mobileRules);
+  const execSecRules = usePbxStore((s) => s.execSecRules);
+  const ucdQueues = usePbxStore((s) => s.ucdQueues);
+  const attendantSettings = usePbxStore((s) => s.attendantSettings);
+  const activeCalls = usePbxStore((s) => s.activeCalls);
+  const upsertExtension = usePbxStore((s) => s.upsertExtension);
+  const resetExtLockCode = usePbxStore((s) => s.resetExtLockCode);
+  const updateCosSystem = usePbxStore((s) => s.updateCosSystem);
+  const upsertCallForwarding = usePbxStore((s) => s.upsertCallForwarding);
+  const deleteCallForwarding = usePbxStore((s) => s.deleteCallForwarding);
+  const upsertTeam = usePbxStore((s) => s.upsertTeam);
+  const deleteTeam = usePbxStore((s) => s.deleteTeam);
+  const upsertMobileRule = usePbxStore((s) => s.upsertMobileRule);
+  const deleteMobileRule = usePbxStore((s) => s.deleteMobileRule);
+  const upsertExecSec = usePbxStore((s) => s.upsertExecSec);
+  const deleteExecSec = usePbxStore((s) => s.deleteExecSec);
+  const upsertUcdQueue = usePbxStore((s) => s.upsertUcdQueue);
+  const toggleUcdAgentLogin = usePbxStore((s) => s.toggleUcdAgentLogin);
+  const updateAttendantSettings = usePbxStore((s) => s.updateAttendantSettings);
+  const importStationProfiles = usePbxStore((s) => s.importStationProfiles);
 
   // COS emergency input
   const [newEmergency, setNewEmergency] = useState('');

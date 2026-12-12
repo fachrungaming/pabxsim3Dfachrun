@@ -449,19 +449,86 @@ function nowTimestamp(): { timestamp: string; dateIso: string } {
   return { timestamp, dateIso };
 }
 
+export const SIP_TRUNK_RATE_PER_SEC = {
+  Local: 20, // Rp 1.200 / menit = Rp 20 / detik
+  National: 40, // Rp 2.400 / menit = Rp 40 / detik
+  International: 142, // ~Rp 8.500 / menit = Rp 142 / detik
+  'Incoming DID': 20, // SIP Trunk Inbound DID = Rp 20 / detik
+} as const;
+
 function classifyOutboundCos(dialed: string): {
   category: 'Local' | 'National' | 'International';
   requiredRank: number;
   ratePerMin: number;
+  ratePerSec: number;
 } {
   const num = dialed.startsWith('9') ? dialed.slice(1) : dialed;
   if (num.startsWith('00') || num.startsWith('+')) {
-    return { category: 'International', requiredRank: 3, ratePerMin: 8500 };
+    return {
+      category: 'International',
+      requiredRank: 3,
+      ratePerMin: 8500,
+      ratePerSec: SIP_TRUNK_RATE_PER_SEC.International,
+    };
   }
   if (num.startsWith('08') || (num.startsWith('0') && !num.startsWith('0411'))) {
-    return { category: 'National', requiredRank: 2, ratePerMin: 2400 };
+    return {
+      category: 'National',
+      requiredRank: 2,
+      ratePerMin: 2400,
+      ratePerSec: SIP_TRUNK_RATE_PER_SEC.National,
+    };
   }
-  return { category: 'Local', requiredRank: 1, ratePerMin: 1200 };
+  return {
+    category: 'Local',
+    requiredRank: 1,
+    ratePerMin: 1200,
+    ratePerSec: SIP_TRUNK_RATE_PER_SEC.Local,
+  };
+}
+
+export function calculateSipTrunkCallBilling(
+  call: Pick<ActiveCall, 'type' | 'originRoute' | 'calleeNumber'>,
+  durationSec: number
+): {
+  callCategory: CdrRecord['callCategory'];
+  costIdr: number;
+  ratePerSecIdr: number;
+  billingMode: 'Per Second' | 'Free';
+} {
+  const isSipTrunkCall = call.originRoute === 'sip-trunk';
+
+  let callCategory: CdrRecord['callCategory'] = 'Internal';
+  let ratePerSecIdr = 0;
+
+  if (call.type === 'external-out') {
+    const cls = classifyOutboundCos(call.calleeNumber);
+    callCategory = cls.category;
+    if (isSipTrunkCall) ratePerSecIdr = cls.ratePerSec;
+  } else if (call.type === 'external-in') {
+    callCategory = 'Incoming DID';
+    if (isSipTrunkCall) ratePerSecIdr = SIP_TRUNK_RATE_PER_SEC['Incoming DID'];
+  } else if (call.type === 'analog-in') {
+    callCategory = 'Analog Trunk';
+  } else if (call.originRoute === 'mobile') {
+    callCategory = 'Mobile';
+  }
+
+  if (!isSipTrunkCall) {
+    return {
+      callCategory,
+      costIdr: 0,
+      ratePerSecIdr: 0,
+      billingMode: 'Free',
+    };
+  }
+
+  return {
+    callCategory,
+    costIdr: durationSec > 0 ? durationSec * ratePerSecIdr : 0,
+    ratePerSecIdr,
+    billingMode: 'Per Second',
+  };
 }
 
 const COS_RANK: Record<PbxExtension['cos'], number> = {
@@ -2277,18 +2344,8 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
     const newCdrs: CdrRecord[] = [];
     const ts = nowTimestamp();
     for (const c of matchingCalls) {
-      const durationSec = c.answeredAt ? Math.max(3, Math.round((Date.now() - c.answeredAt) / 1000)) : 0;
-      let callCategory: CdrRecord['callCategory'] = 'Internal';
-      let costIdr = 0;
-      if (c.type === 'external-out') {
-        const cls = classifyOutboundCos(c.calleeNumber);
-        callCategory = cls.category;
-        costIdr = Math.ceil(durationSec / 60) * cls.ratePerMin;
-      } else if (c.type === 'external-in') {
-        callCategory = 'Incoming DID';
-      } else if (c.type === 'analog-in') {
-        callCategory = 'Analog Trunk';
-      }
+      const durationSec = c.answeredAt ? Math.max(1, Math.round((Date.now() - c.answeredAt) / 1000)) : 0;
+      const billing = calculateSipTrunkCallBilling(c, durationSec);
       newCdrs.push({
         id: `cdr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         ...ts,
@@ -2297,19 +2354,24 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
         callee: c.connectedExtension || c.calleeNumber,
         calleeName: c.calleeName,
         durationSec,
-        callCategory,
-        costIdr,
+        callCategory: billing.callCategory,
+        costIdr: billing.costIdr,
+        billingMode: billing.billingMode,
+        ratePerSecIdr: billing.ratePerSecIdr,
         status: c.answeredAt ? 'Answered' : 'Missed',
       });
     }
     const matchingIds = new Set(matchingCalls.map((c) => c.id));
+    const sipBillCdr = newCdrs.find((r) => r.billingMode === 'Per Second' && r.costIdr > 0);
     set((prev) => ({
       activeCalls: prev.activeCalls.filter((c) => !matchingIds.has(c.id)),
       cdrRecords: [...newCdrs, ...prev.cdrRecords],
       phones: prev.phones.map((p) =>
         p.id === phoneId ? { ...p, offHook: false, dialBuffer: '', lcdMessage: 'Ready' } : p
       ),
-      lastCallNotice: matchingCalls.length
+      lastCallNotice: sipBillCdr
+        ? `Panggilan SIP Trunk (${sipBillCdr.durationSec} dtk × Rp ${sipBillCdr.ratePerSecIdr}/dtk = Rp ${sipBillCdr.costIdr.toLocaleString('id-ID')}) tercatat di Billing CDR.`
+        : matchingCalls.length
         ? `Panggilan ditutup & dicatat ke Billing CDR (${newCdrs.length} entri).`
         : `${ph.name} on-hook.`,
     }));
@@ -2527,7 +2589,8 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
     if (!call) return;
     audioEngine.stopTone();
     const ts = nowTimestamp();
-    const durationSec = call.answeredAt ? Math.max(4, Math.round((Date.now() - call.answeredAt) / 1000)) : 0;
+    const durationSec = call.answeredAt ? Math.max(1, Math.round((Date.now() - call.answeredAt) / 1000)) : 0;
+    const billing = calculateSipTrunkCallBilling(call, durationSec);
     const cdr: CdrRecord = {
       id: `cdr-${Date.now()}`,
       ...ts,
@@ -2536,14 +2599,19 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
       callee: call.connectedExtension || call.calleeNumber,
       calleeName: call.calleeName,
       durationSec,
-      callCategory: call.type === 'external-in' ? 'Incoming DID' : call.type === 'external-out' ? 'Local' : 'Internal',
-      costIdr: call.type === 'external-out' ? 1200 : 0,
+      callCategory: billing.callCategory,
+      costIdr: billing.costIdr,
+      billingMode: billing.billingMode,
+      ratePerSecIdr: billing.ratePerSecIdr,
       status: call.answeredAt ? 'Answered' : 'Missed',
     };
     set((prev) => ({
       activeCalls: prev.activeCalls.filter((c) => c.id !== callId),
       cdrRecords: [cdr, ...prev.cdrRecords],
-      lastCallNotice: 'Panggilan diputus oleh Operator & CDR tersimpan di Billing.',
+      lastCallNotice:
+        cdr.billingMode === 'Per Second' && cdr.costIdr > 0
+          ? `Panggilan SIP Trunk diputus Operator (${cdr.durationSec} dtk · Rp ${cdr.costIdr.toLocaleString('id-ID')}) & tersimpan di Billing.`
+          : 'Panggilan diputus oleh Operator & CDR tersimpan di Billing.',
     }));
   },
   attendantPark: (callId) => {
@@ -2632,7 +2700,8 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
     if (!call) return;
     audioEngine.stopTone();
     const ts = nowTimestamp();
-    const dur = call.answeredAt ? Math.max(3, Math.round((Date.now() - call.answeredAt) / 1000)) : 0;
+    const dur = call.answeredAt ? Math.max(1, Math.round((Date.now() - call.answeredAt) / 1000)) : 0;
+    const billing = calculateSipTrunkCallBilling(call, dur);
     const cdr: CdrRecord = {
       id: `cdr-${Date.now()}`,
       ...ts,
@@ -2641,14 +2710,19 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
       callee: call.mobileRingingNumber || call.calleeNumber,
       calleeName: `Mobile (${call.calleeName})`,
       durationSec: dur,
-      callCategory: 'Mobile',
-      costIdr: 0,
+      callCategory: call.originRoute === 'sip-trunk' ? billing.callCategory : 'Mobile',
+      costIdr: billing.costIdr,
+      billingMode: billing.billingMode,
+      ratePerSecIdr: billing.ratePerSecIdr,
       status: call.answeredAt ? 'Answered' : 'Missed',
     };
     set((prev) => ({
       activeCalls: prev.activeCalls.filter((c) => c.id !== callId),
       cdrRecords: [cdr, ...prev.cdrRecords],
-      lastCallNotice: 'Panggilan Mobile Integration selesai & CDR tercatat di Billing.',
+      lastCallNotice:
+        cdr.billingMode === 'Per Second' && cdr.costIdr > 0
+          ? `Panggilan Mobile via SIP Trunk selesai (${dur} dtk · Rp ${cdr.costIdr.toLocaleString('id-ID')}) & CDR tercatat di Billing.`
+          : 'Panggilan Mobile Integration selesai & CDR tercatat di Billing.',
     }));
   },
   mobileOriginateCall: (mobileNumber, targetNumber) => {
@@ -2699,7 +2773,8 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
     if (!call) return;
     audioEngine.stopTone();
     const ts = nowTimestamp();
-    const dur = call.answeredAt ? Math.max(3, Math.round((Date.now() - call.answeredAt) / 1000)) : 0;
+    const dur = call.answeredAt ? Math.max(1, Math.round((Date.now() - call.answeredAt) / 1000)) : 0;
+    const billing = calculateSipTrunkCallBilling(call, dur);
     const cdr: CdrRecord = {
       id: `cdr-${Date.now()}`,
       ...ts,
@@ -2708,21 +2783,19 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
       callee: call.connectedExtension || call.mobileRingingNumber || call.calleeNumber,
       calleeName: call.calleeName,
       durationSec: dur,
-      callCategory:
-        call.type === 'external-in' || call.type === 'analog-in'
-          ? 'Incoming DID'
-          : call.type === 'external-out'
-          ? 'Local'
-          : call.originRoute === 'mobile'
-          ? 'Mobile'
-          : 'Internal',
-      costIdr: call.type === 'external-out' ? 1200 : 0,
+      callCategory: billing.callCategory,
+      costIdr: billing.costIdr,
+      billingMode: billing.billingMode,
+      ratePerSecIdr: billing.ratePerSecIdr,
       status: call.answeredAt ? 'Answered' : 'Missed',
     };
     set((prev) => ({
       activeCalls: prev.activeCalls.filter((c) => c.id !== callId),
       cdrRecords: [cdr, ...prev.cdrRecords],
-      lastCallNotice: `Panggilan eksternal (${call.callerNumber} → ${call.calleeNumber}) ditutup & tercatat di CDR.`,
+      lastCallNotice:
+        cdr.billingMode === 'Per Second' && cdr.costIdr > 0
+          ? `Panggilan SIP Trunk (${call.callerNumber} → ${call.calleeNumber}, ${dur} dtk × Rp ${cdr.ratePerSecIdr}/dtk = Rp ${cdr.costIdr.toLocaleString('id-ID')}) ditutup & tercatat di CDR.`
+          : `Panggilan eksternal (${call.callerNumber} → ${call.calleeNumber}) ditutup & tercatat di CDR.`,
     }));
   },
   updateBlfTile: (id, extension, label) =>
