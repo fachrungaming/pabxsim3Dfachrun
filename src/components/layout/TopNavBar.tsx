@@ -81,18 +81,18 @@ export const TopNavBar: React.FC = () => {
   };
 
   return (
-    <header className="no-print z-20 flex shrink-0 flex-col border-b border-slate-800 bg-[#0F172A]">
+    <header className="no-print z-20 flex shrink-0 flex-col border-b border-slate-800 bg-[#0F172A] text-slate-200">
       {/* Row 1: Identity, Live Port Telemetry, Global Utilities */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
         {/* Identity & Active Module (Clean unboxed typography with separators) */}
         <div className="flex min-w-0 items-center gap-2 text-xs">
-          <span className="whitespace-nowrap font-bold tracking-tight text-white">PABX-Sim 3D</span>
+          <span className="whitespace-nowrap font-semibold tracking-tight text-white">PABX-Sim 3D</span>
           <span className="text-slate-600" aria-hidden="true">·</span>
           <span className="hidden truncate font-mono text-[11px] text-sky-400 sm:inline">
             {selectedDev.shortName} ({t.firmware})
           </span>
           <span className="hidden text-slate-600 md:inline" aria-hidden="true">·</span>
-          <span className="hidden truncate text-[11px] text-slate-300 lg:inline">
+          <span className="hidden truncate text-[11px] text-slate-400 lg:inline">
             {activeMod.code}: {language === 'id' ? activeMod.titleId : activeMod.titleEn}
           </span>
         </div>
@@ -115,7 +115,7 @@ export const TopNavBar: React.FC = () => {
           <button
             type="button"
             onClick={() => setLanguage(language === 'id' ? 'en' : 'id')}
-            className="whitespace-nowrap rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-[11px] font-semibold text-slate-200 hover:bg-slate-800"
+            className="whitespace-nowrap rounded border border-slate-700 bg-slate-800 px-2 py-1 font-mono text-[11px] font-medium text-slate-200 hover:bg-slate-700"
             title="Switch Language"
           >
             {language.toUpperCase()}
@@ -123,19 +123,19 @@ export const TopNavBar: React.FC = () => {
           <button
             type="button"
             onClick={() => (tourActive ? endTour() : startTour())}
-            className={`flex items-center gap-1 whitespace-nowrap rounded border px-2 py-1 text-[11px] ${
+            className={`flex items-center gap-1 whitespace-nowrap rounded border px-2 py-1 text-[11px] font-medium ${
               tourActive
-                ? 'border-sky-500/60 bg-sky-950/70 text-sky-200'
-                : 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
+                ? 'border-sky-500 bg-sky-600 text-white'
+                : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
             }`}
           >
-            <Compass className="h-3.5 w-3.5 text-sky-400" />
+            <Compass className={`h-3.5 w-3.5 ${tourActive ? 'text-white' : 'text-sky-400'}`} />
             <span className="hidden sm:inline">{t.tour}</span>
           </button>
           <button
             type="button"
             onClick={() => setShowInfoModal(true)}
-            className="flex items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-800"
+            className="flex items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
           >
             <Info className="h-3.5 w-3.5 text-slate-300" />
             <span className="hidden sm:inline">{t.info}</span>
@@ -143,7 +143,7 @@ export const TopNavBar: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowReportModal(true)}
-            className="flex items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-800"
+            className="flex items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
           >
             <FileText className="h-3.5 w-3.5 text-emerald-400" />
             <span className="hidden sm:inline">{t.report}</span>
@@ -153,8 +153,8 @@ export const TopNavBar: React.FC = () => {
             onClick={toggle3dLabels}
             className={`flex items-center gap-1 whitespace-nowrap rounded border px-2 py-1 text-[11px] ${
               show3dLabels
-                ? 'border-sky-500/50 bg-sky-950/60 text-sky-200'
-                : 'border-slate-700 bg-slate-900 text-slate-400'
+                ? 'border-sky-500/60 bg-sky-950/70 text-sky-200'
+                : 'border-slate-700 bg-slate-800 text-slate-400 hover:text-slate-200'
             }`}
           >
             <Tag className="h-3.5 w-3.5" />
@@ -165,8 +165,8 @@ export const TopNavBar: React.FC = () => {
             onClick={toggleVrMode}
             className={`flex items-center gap-1 whitespace-nowrap rounded border px-2 py-1 text-[11px] ${
               vrMode
-                ? 'border-amber-500/60 bg-amber-950/70 text-amber-200'
-                : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+                ? 'border-amber-400 bg-amber-950/80 text-amber-200'
+                : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
             }`}
           >
             <Glasses className="h-3.5 w-3.5" />
@@ -175,7 +175,7 @@ export const TopNavBar: React.FC = () => {
           <button
             type="button"
             onClick={handleFullscreen}
-            className="rounded border border-slate-700 bg-slate-900 p-1 text-slate-300 hover:bg-slate-800"
+            className="rounded border border-slate-700 bg-slate-800 p-1 text-slate-200 hover:bg-slate-700"
             title={t.fullscreen}
           >
             <Maximize2 className="h-3.5 w-3.5" />
@@ -183,16 +183,16 @@ export const TopNavBar: React.FC = () => {
           <button
             type="button"
             onClick={toggleAudioMuted}
-            className="rounded border border-slate-700 bg-slate-900 p-1 text-slate-300 hover:bg-slate-800"
+            className="rounded border border-slate-700 bg-slate-800 p-1 text-slate-200 hover:bg-slate-700"
             title={audioMuted ? 'Unmute Audio' : 'Mute Audio'}
           >
-            {audioMuted ? <VolumeX className="h-3.5 w-3.5 text-rose-400" /> : <Volume2 className="h-3.5 w-3.5 text-emerald-400" />}
+            {audioMuted ? <VolumeX className="h-3.5 w-3.5 text-rose-400" /> : <Volume2 className="h-3.5 w-3.5 text-sky-400" />}
           </button>
           <PWAInstallButton />
           <button
             type="button"
             onClick={toggleRightPanel}
-            className="flex items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] font-medium text-white hover:bg-slate-700"
+            className="flex items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
           >
             {showRightPanel ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
             <span className="hidden lg:inline">{t.rightPanel}</span>
@@ -201,10 +201,10 @@ export const TopNavBar: React.FC = () => {
       </div>
 
       {/* Row 2: Hardware Power Control Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-800/80 bg-slate-950/80 px-3 py-1">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-800/80 bg-[#0B1120] px-3 py-1">
         <div className="flex flex-wrap items-center gap-1">
           <span className="mr-1 flex items-center gap-1 text-[10px] font-semibold text-slate-400">
-            <Power className="h-3 w-3 text-amber-400" />
+            <Power className="h-3 w-3 text-emerald-400" />
             POWER:
           </span>
           {POWER_GROUPS.map((grp) => {
@@ -214,10 +214,10 @@ export const TopNavBar: React.FC = () => {
                 key={grp}
                 type="button"
                 onClick={() => togglePower(grp)}
-                className={`whitespace-nowrap rounded border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors ${
+                className={`whitespace-nowrap rounded border px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors ${
                   on
-                    ? 'border-emerald-600/50 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/60'
-                    : 'border-rose-800/60 bg-slate-900 text-rose-400 hover:bg-slate-800'
+                    ? 'border-emerald-500/40 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/70'
+                    : 'border-rose-500/40 bg-rose-950/50 text-rose-300 hover:bg-rose-900/60'
                 }`}
               >
                 {grp}: {on ? 'ON' : 'OFF'}
@@ -229,8 +229,8 @@ export const TopNavBar: React.FC = () => {
             onClick={() => setAllPower(!anyOn)}
             className={`ml-1 whitespace-nowrap rounded border px-2 py-0.5 font-mono text-[10px] font-semibold ${
               anyOn
-                ? 'border-rose-500/50 bg-rose-950/60 text-rose-200 hover:bg-rose-900/70'
-                : 'border-emerald-500/50 bg-emerald-950/60 text-emerald-200 hover:bg-emerald-900/70'
+                ? 'border-rose-500/50 bg-rose-950/70 text-rose-200 hover:bg-rose-900/80'
+                : 'border-emerald-500/50 bg-emerald-700 text-white hover:bg-emerald-600'
             }`}
           >
             {anyOn ? t.allOff : t.allOn}

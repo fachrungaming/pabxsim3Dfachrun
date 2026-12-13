@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HARDWARE_DEVICES } from '../data/hardwareCatalog';
 import type { HardwareDevice } from '../types/pbx';
 
 export interface PhoneLcdSurface {
@@ -2575,6 +2576,19 @@ function createX8EarTexture(maxAniso: number): THREE.CanvasTexture {
 
 // === Room Architecture & Static Lab Furniture ===
 
+export interface FloorLanOutletRig {
+  deviceId: string;
+  group: THREE.Group;
+  popPivot: THREE.Group;
+  socketHousing: THREE.Group;
+  plugMesh: THREE.Group;
+  plugMat: THREE.MeshStandardMaterial;
+  linkLedMat: THREE.MeshStandardMaterial;
+  rearEntryWorld: THREE.Vector3;
+  frontPlugWorld: THREE.Vector3;
+  active: boolean;
+}
+
 export interface RoomEnvironmentRig {
   roomGroup: THREE.Group;
   floorMesh: THREE.Mesh;
@@ -2595,6 +2609,56 @@ export interface RoomEnvironmentRig {
     accent: THREE.MeshStandardMaterial[];
   };
   pabxRackDoorPivot: THREE.Group;
+  floorLanOutlets: Map<string, FloorLanOutletRig>;
+}
+
+function createFloorLanPlateTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+
+  // Brushed stainless steel top flap background
+  const grad = ctx.createLinearGradient(0, 0, 256, 256);
+  grad.addColorStop(0, '#dde3ea');
+  grad.addColorStop(0.5, '#cbd3dc');
+  grad.addColorStop(1, '#dce2e8');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle horizontal brushed-metal grain
+  for (let y = 0; y < 256; y += 3) {
+    ctx.fillStyle = y % 6 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.04)';
+    ctx.fillRect(0, y, 256, 1.5);
+  }
+
+  // Engraved inner groove
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(14, 14, 228, 228);
+
+  // RJ45 keystone icon + CAT6 LAN engraving
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(102, 74, 52, 42);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(110, 82, 36, 24);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(121, 102, 14, 10);
+
+  ctx.fillStyle = '#1e293b';
+  ctx.font = 'bold 24px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('LAN · CAT6', 128, 152);
+
+  ctx.fillStyle = '#475569';
+  ctx.font = 'bold 14px monospace';
+  ctx.fillText('PABX FLOOR OUTLET', 128, 182);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
 }
 
 function createSwitchPlateTexture(maxAniso: number): THREE.CanvasTexture {
@@ -2718,7 +2782,7 @@ export function buildLabRoomEnvironment(
 
   // Room Wall Materials
   const wallMat = new THREE.MeshStandardMaterial({
-    color: 0x1a2436,
+    color: 0xf5f5dc,
     roughness: 0.9,
     metalness: 0.04,
     envMapIntensity: 0.22,
@@ -3628,6 +3692,221 @@ export function buildLabRoomEnvironment(
   // Front Endpoint Workbench Row 2 (6 New Unconfigured Telephones, 2.25m clear aisle from Row 1)
   buildBench(0.5, 7.95, 15.2, 1.45);
 
+  // === Pop-Up Stainless Floor LAN Outlet Boxes ("Colokan LAN Lantai") underneath every PABX Telephone ===
+  const floorLanOutlets = new Map<string, FloorLanOutletRig>();
+  const outletPlateTex = createFloorLanPlateTexture(maxAniso);
+
+  const outletStainlessMat = new THREE.MeshStandardMaterial({
+    color: 0xd8dee6,
+    roughness: 0.28,
+    metalness: 0.82,
+    envMapIntensity: 0.55,
+  });
+  const outletLidTopMat = new THREE.MeshStandardMaterial({
+    map: outletPlateTex,
+    roughness: 0.32,
+    metalness: 0.72,
+    envMapIntensity: 0.45,
+  });
+  const outletWellMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    roughness: 0.74,
+    metalness: 0.16,
+  });
+  const outletLatchMat = new THREE.MeshStandardMaterial({
+    color: 0x64748b,
+    roughness: 0.36,
+    metalness: 0.72,
+  });
+  const outletScrewMat = new THREE.MeshStandardMaterial({
+    color: 0x334155,
+    roughness: 0.35,
+    metalness: 0.8,
+  });
+  const outletKeystoneMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.45,
+    metalness: 0.12,
+  });
+  const outletShieldMat = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    roughness: 0.26,
+    metalness: 0.85,
+  });
+  const outletCavityMat = new THREE.MeshStandardMaterial({
+    color: 0x020617,
+    roughness: 0.85,
+    metalness: 0.05,
+  });
+  const outletGoldPinMat = new THREE.MeshStandardMaterial({
+    color: 0xfacc15,
+    roughness: 0.3,
+    metalness: 0.88,
+  });
+
+  // Shared Geometries across all 12 floor LAN outlets
+  const outBezelGeo = new THREE.BoxGeometry(0.28, 0.012, 0.28);
+  const outStepGeo = new THREE.BoxGeometry(0.23, 0.015, 0.23);
+  const outScrewGeo = new THREE.CylinderGeometry(0.007, 0.007, 0.005, 10);
+  const outLatchGeo = new THREE.BoxGeometry(0.048, 0.008, 0.022);
+  const outWellGeo = new THREE.BoxGeometry(0.195, 0.014, 0.195);
+  const outGrommetGeo = new THREE.BoxGeometry(0.06, 0.026, 0.04);
+  const outLidGeo = new THREE.BoxGeometry(0.192, 0.01, 0.192);
+  const outHingeGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.18, 8);
+  const outWedgeGeo = new THREE.BoxGeometry(0.175, 0.078, 0.105);
+  const outKeystoneGeo = new THREE.BoxGeometry(0.046, 0.048, 0.016);
+  const outShieldGeo = new THREE.BoxGeometry(0.036, 0.036, 0.014);
+  const outCavityGeo = new THREE.BoxGeometry(0.026, 0.026, 0.012);
+  const outPinStripGeo = new THREE.BoxGeometry(0.02, 0.005, 0.008);
+  const outLedGeo = new THREE.BoxGeometry(0.014, 0.007, 0.008);
+  const outPlugHeadGeo = new THREE.BoxGeometry(0.024, 0.024, 0.026);
+  const outPlugBootGeo = new THREE.CylinderGeometry(0.013, 0.017, 0.038, 10);
+
+  HARDWARE_DEVICES.filter((d) => d.category === 'endpoint-phone').forEach((dev) => {
+    const ox = dev.position[0];
+    const oz = dev.position[2] - 0.12;
+
+    const outletGroup = new THREE.Group();
+    outletGroup.name = `floor-lan:${dev.id}`;
+    outletGroup.position.set(ox, 0, oz);
+
+    const outerBezel = new THREE.Mesh(outBezelGeo, outletStainlessMat);
+    outerBezel.position.y = 0.006;
+    outerBezel.receiveShadow = true;
+    outletGroup.add(outerBezel);
+
+    const bevelStep = new THREE.Mesh(outStepGeo, outletStainlessMat);
+    bevelStep.position.y = 0.0075;
+    outletGroup.add(bevelStep);
+
+    [
+      [-0.115, -0.115],
+      [0.115, -0.115],
+      [-0.115, 0.115],
+      [0.115, 0.115],
+    ].forEach(([sx, sz]) => {
+      const screw = new THREE.Mesh(outScrewGeo, outletScrewMat);
+      screw.position.set(sx, 0.0135, sz);
+      outletGroup.add(screw);
+    });
+
+    // Slide / push pop-up release latch button on front edge
+    const latchBtn = new THREE.Mesh(outLatchGeo, outletLatchMat);
+    latchBtn.position.set(0, 0.014, 0.12);
+    outletGroup.add(latchBtn);
+
+    const innerWell = new THREE.Mesh(outWellGeo, outletWellMat);
+    innerWell.position.y = 0.009;
+    outletGroup.add(innerWell);
+
+    // Rear underfloor cable feed collar
+    const rearGrommet = new THREE.Mesh(outGrommetGeo, outletWellMat);
+    rearGrommet.position.set(0, 0.013, -0.13);
+    outletGroup.add(rearGrommet);
+
+    // Pop-up hinged stainless lid (rotates open on X when active)
+    const popPivot = new THREE.Group();
+    popPivot.position.set(0, 0.015, -0.095);
+    outletGroup.add(popPivot);
+
+    const hingeBar = new THREE.Mesh(outHingeGeo, outletScrewMat);
+    hingeBar.rotation.z = Math.PI / 2;
+    popPivot.add(hingeBar);
+
+    const lidMatArray = [
+      outletStainlessMat,
+      outletStainlessMat,
+      outletLidTopMat,
+      outletStainlessMat,
+      outletStainlessMat,
+      outletStainlessMat,
+    ];
+    const lidPlate = new THREE.Mesh(outLidGeo, lidMatArray);
+    lidPlate.position.set(0, 0.003, 0.096);
+    lidPlate.castShadow = true;
+    popPivot.add(lidPlate);
+
+    // Inner angled dual-RJ45 module block (revealed inside the open pop-up well)
+    const socketHousing = new THREE.Group();
+    socketHousing.position.set(0, 0.036, 0.012);
+    socketHousing.rotation.x = -0.35;
+    socketHousing.visible = false;
+    outletGroup.add(socketHousing);
+
+    const wedgeBody = new THREE.Mesh(outWedgeGeo, outletWellMat);
+    socketHousing.add(wedgeBody);
+
+    // Dual RJ45 Cat6 keystones side-by-side (Primary Port 1 at x = -0.036, Spare Port 2 at x = +0.036)
+    [-0.036, 0.036].forEach((kx) => {
+      const ks = new THREE.Mesh(outKeystoneGeo, outletKeystoneMat);
+      ks.position.set(kx, 0.002, 0.05);
+      socketHousing.add(ks);
+
+      const shield = new THREE.Mesh(outShieldGeo, outletShieldMat);
+      shield.position.set(kx, 0.002, 0.054);
+      socketHousing.add(shield);
+
+      const cavity = new THREE.Mesh(outCavityGeo, outletCavityMat);
+      cavity.position.set(kx, 0.001, 0.057);
+      socketHousing.add(cavity);
+
+      const pins = new THREE.Mesh(outPinStripGeo, outletGoldPinMat);
+      pins.position.set(kx, 0.009, 0.058);
+      socketHousing.add(pins);
+    });
+
+    const linkLedMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      emissive: 0x22c55e,
+      emissiveIntensity: 0,
+      roughness: 0.3,
+    });
+    const linkLed = new THREE.Mesh(outLedGeo, linkLedMat);
+    linkLed.position.set(-0.036, 0.027, 0.056);
+    socketHousing.add(linkLed);
+
+    // Inserted RJ45 plug + colored boot into Primary Port 1 (x = -0.036)
+    const plugMesh = new THREE.Group();
+    plugMesh.position.set(-0.036, 0.002, 0.068);
+    plugMesh.visible = false;
+    socketHousing.add(plugMesh);
+
+    const plugHead = new THREE.Mesh(outPlugHeadGeo, outletKeystoneMat);
+    plugMesh.add(plugHead);
+
+    const plugMat = new THREE.MeshStandardMaterial({
+      color: 0x06b6d4,
+      roughness: 0.42,
+      metalness: 0.15,
+    });
+    const plugBoot = new THREE.Mesh(outPlugBootGeo, plugMat);
+    plugBoot.rotation.x = Math.PI / 2;
+    plugBoot.position.set(0, 0, 0.025);
+    plugMesh.add(plugBoot);
+
+    roomGroup.add(outletGroup);
+
+    // Compute exact world positions for cable entry (rear grommet) & exit (plugged-in RJ45 boot)
+    const rearEntryWorld = new THREE.Vector3(ox, 0.024, oz - 0.13);
+    // Plug boot tip in socketHousing space is (-0.036, 0.002, 0.105)
+    const frontPlugWorld = new THREE.Vector3(-0.036, 0.002, 0.105)
+      .applyAxisAngle(new THREE.Vector3(1, 0, 0), -0.35)
+      .add(new THREE.Vector3(ox, 0.036, oz + 0.012));
+
+    floorLanOutlets.set(dev.id, {
+      deviceId: dev.id,
+      group: outletGroup,
+      popPivot,
+      socketHousing,
+      plugMesh,
+      plugMat,
+      linkLedMat,
+      rearEntryWorld,
+      frontPlugWorld,
+      active: false,
+    });
+  });
+
   scene.add(roomGroup);
   return {
     roomGroup,
@@ -3637,6 +3916,7 @@ export function buildLabRoomEnvironment(
     lampLensMats,
     switchLedMats,
     pabxRackDoorPivot,
+    floorLanOutlets,
   };
 }
 

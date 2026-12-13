@@ -43,7 +43,7 @@ export const ModulesGrader: React.FC = () => {
   const completedCount = Object.values(evaluations).filter((e) => e.passed).length;
 
   return (
-    <div className="flex h-full flex-col bg-slate-950 p-3 text-xs text-slate-100">
+    <div className="flex h-full flex-col bg-[#0B1120] p-3 text-xs text-slate-200">
       {/* Module Strip */}
       <div className="mb-2 flex items-center justify-between">
         <span className="font-semibold text-white">
@@ -66,10 +66,10 @@ export const ModulesGrader: React.FC = () => {
               onClick={() => setActiveModuleId(m.id)}
               className={`rounded border px-1.5 py-1.5 text-center font-mono text-[10.5px] font-medium transition-colors cursor-pointer ${
                 isActive
-                  ? 'border-sky-500 bg-sky-600 text-white'
+                  ? 'border-sky-500 bg-sky-600/25 text-white'
                   : ev?.passed
-                  ? 'border-emerald-600/60 bg-emerald-950/50 text-emerald-300'
-                  : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
+                  ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-300'
+                  : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-700 hover:text-slate-200'
               }`}
             >
               {code}
@@ -82,11 +82,11 @@ export const ModulesGrader: React.FC = () => {
       {/* Selected Module Brief & Checklist */}
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
         <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
-          <div className="text-[11px] font-medium text-sky-400">{currentModule.code}</div>
+          <div className="text-[11px] font-semibold text-sky-400">{currentModule.code}</div>
           <h3 className="mt-0.5 text-sm font-semibold text-white">
             {language === 'id' ? currentModule.titleId : currentModule.titleEn}
           </h3>
-          <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+          <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
             {language === 'id' ? currentModule.summaryId : currentModule.summaryEn}
           </p>
 
@@ -104,7 +104,7 @@ export const ModulesGrader: React.FC = () => {
         </div>
 
         {/* SOP Pemeliharaan 03/SOP/IPABX/2024 Interactive Fault Injection Drill */}
-        <div className="rounded-lg border border-amber-500/35 bg-amber-950/20 p-2.5 space-y-2">
+        <div className="rounded-lg border border-amber-500/30 bg-amber-950/20 p-2.5 space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-300">
               <Wrench className="h-3.5 w-3.5" />
@@ -121,28 +121,28 @@ export const ModulesGrader: React.FC = () => {
             <button
               type="button"
               onClick={() => injectMaintenanceFault('license')}
-              className="rounded border border-amber-500/40 bg-slate-900 px-2 py-1.5 text-left text-[10.5px] text-amber-200 hover:bg-slate-800 cursor-pointer"
+              className="rounded border border-amber-500/30 bg-slate-900/90 px-2 py-1.5 text-left text-[10.5px] text-amber-200 hover:bg-amber-950/50 cursor-pointer"
             >
               1. Cabut IP User License (1111)
             </button>
             <button
               type="button"
               onClick={() => injectMaintenanceFault('cos')}
-              className="rounded border border-amber-500/40 bg-slate-900 px-2 py-1.5 text-left text-[10.5px] text-amber-200 hover:bg-slate-800 cursor-pointer"
+              className="rounded border border-amber-500/30 bg-slate-900/90 px-2 py-1.5 text-left text-[10.5px] text-amber-200 hover:bg-amber-950/50 cursor-pointer"
             >
               2. Kunci COS ke Internal (1111)
             </button>
             <button
               type="button"
               onClick={() => injectMaintenanceFault('sip-cable')}
-              className="rounded border border-amber-500/40 bg-slate-900 px-2 py-1.5 text-left text-[10.5px] text-amber-200 hover:bg-slate-800 cursor-pointer"
+              className="rounded border border-amber-500/30 bg-slate-900/90 px-2 py-1.5 text-left text-[10.5px] text-amber-200 hover:bg-amber-950/50 cursor-pointer"
             >
               3. Putus Kabel SIP Trunk
             </button>
             <button
               type="button"
               onClick={() => injectMaintenanceFault('poe-switch')}
-              className="rounded border border-amber-500/40 bg-slate-900 px-2 py-1.5 text-left text-[10.5px] text-amber-200 hover:bg-slate-800 cursor-pointer"
+              className="rounded border border-amber-500/30 bg-slate-900/90 px-2 py-1.5 text-left text-[10.5px] text-amber-200 hover:bg-amber-950/50 cursor-pointer"
             >
               4. Matikan Switch PoE
             </button>
@@ -154,7 +154,7 @@ export const ModulesGrader: React.FC = () => {
           <button
             type="button"
             onClick={() => evaluateModule(activeModuleId)}
-            className="flex items-center justify-center gap-1.5 rounded bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+            className="flex items-center justify-center gap-1.5 rounded bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-500 cursor-pointer"
           >
             <ClipboardCheck className="h-4 w-4" />
             {t.checkAnswers}
@@ -162,7 +162,7 @@ export const ModulesGrader: React.FC = () => {
           <button
             type="button"
             onClick={() => runModuleSolution(activeModuleId)}
-            className="flex items-center justify-center gap-1.5 rounded bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-500 cursor-pointer"
+            className="flex items-center justify-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-600/20 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-600/30 cursor-pointer"
           >
             <Play className="h-3.5 w-3.5" />
             {t.runSolution} {String(activeModuleId).padStart(2, '0')}
@@ -176,7 +176,7 @@ export const ModulesGrader: React.FC = () => {
               <span className="font-semibold text-white">Hasil Auto-Grader · {currentModule.code}</span>
               <span
                 className={`font-mono text-sm font-bold tabular-nums ${
-                  evalResult.passed ? 'text-emerald-400' : 'text-amber-300'
+                  evalResult.passed ? 'text-emerald-400' : 'text-amber-400'
                 }`}
               >
                 {evalResult.score} / {evalResult.maxScore}
@@ -184,7 +184,7 @@ export const ModulesGrader: React.FC = () => {
             </div>
             <div className="mt-2 space-y-1.5">
               {evalResult.checks.map((c) => (
-                <div key={c.id} className="flex items-start gap-2 rounded bg-slate-950 px-2.5 py-1.5">
+                <div key={c.id} className="flex items-start gap-2 rounded border border-slate-800/80 bg-slate-950/60 px-2.5 py-1.5">
                   {c.passed ? (
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
                   ) : (
@@ -207,7 +207,7 @@ export const ModulesGrader: React.FC = () => {
           <button
             type="button"
             onClick={rebootPabx}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded border border-rose-500/40 bg-rose-950/40 px-2.5 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-900/50 cursor-pointer"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded border border-rose-500/30 bg-rose-950/30 px-2.5 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-950/50 cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             {t.rebootPabx}
@@ -215,7 +215,7 @@ export const ModulesGrader: React.FC = () => {
           <button
             type="button"
             onClick={handleExportConfig}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             {t.exportConfig}

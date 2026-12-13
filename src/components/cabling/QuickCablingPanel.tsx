@@ -66,9 +66,9 @@ export const QuickCablingPanel: React.FC = () => {
   return (
     <div className="no-print pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-col items-center">
       {/* Compact Unified Bottom Dock (Zero Viewport Occlusion, no backdrop-filter over WebGL) */}
-      <div className="pointer-events-auto w-full max-w-[780px] rounded-xl border border-slate-700/80 bg-[#0F172A]/95 shadow-2xl">
+      <div className="pointer-events-auto w-full max-w-[780px] rounded-xl border border-slate-700/80 bg-[#0F172A]/95 text-slate-200 shadow-2xl">
         {/* Top Compact Bar: Camera Presets + Packets + Auto-Wire + Toggle Cabling Drawer */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-2 text-xs">
+        <div className="font-montserrat flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-2 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             <div className="flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-1">
               <Camera className="h-3.5 w-3.5 text-sky-400" />
@@ -76,10 +76,10 @@ export const QuickCablingPanel: React.FC = () => {
                 aria-label="Camera Preset"
                 value={cameraPreset}
                 onChange={(e) => setCameraPreset(e.target.value as CameraPresetId)}
-                className="bg-transparent text-[11px] font-medium text-white focus:outline-none"
+                className="bg-transparent text-[11px] font-medium text-slate-200 focus:outline-none"
               >
                 {cameraOptions.map((c) => (
-                  <option key={c.id} value={c.id} className="bg-slate-900 text-white">
+                  <option key={c.id} value={c.id} className="bg-slate-900 text-slate-200">
                     {c.label}
                   </option>
                 ))}
@@ -91,7 +91,7 @@ export const QuickCablingPanel: React.FC = () => {
               onClick={togglePackets}
               className={`flex items-center gap-1 whitespace-nowrap rounded border px-2 py-1 text-[11px] font-medium ${
                 packetsEnabled
-                  ? 'border-cyan-500/50 bg-cyan-950/70 text-cyan-200'
+                  ? 'border-sky-500/60 bg-sky-950/70 text-sky-200'
                   : 'border-slate-700 bg-slate-900 text-slate-400'
               }`}
             >
@@ -104,7 +104,7 @@ export const QuickCablingPanel: React.FC = () => {
             <button
               type="button"
               onClick={() => autoWireModule(activeModuleId)}
-              className="flex items-center gap-1 whitespace-nowrap rounded bg-sky-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-sky-500"
+              className="flex items-center gap-1 whitespace-nowrap rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
             >
               <PlugZap className="h-3.5 w-3.5" />
               <span>{t.autoWire} M0{activeModuleId}</span>
@@ -112,7 +112,7 @@ export const QuickCablingPanel: React.FC = () => {
             <button
               type="button"
               onClick={disconnectAllCables}
-              className="flex items-center gap-1 whitespace-nowrap rounded border border-rose-500/40 bg-rose-950/60 px-2 py-1 text-[11px] font-medium text-rose-200 hover:bg-rose-900/60"
+              className="flex items-center gap-1 whitespace-nowrap rounded border border-rose-500/40 bg-rose-950/60 px-2 py-1 text-[11px] font-medium text-rose-300 hover:bg-rose-900/70"
             >
               <Unplug className="h-3.5 w-3.5" />
               <span>{t.unplugAll}</span>
@@ -120,9 +120,9 @@ export const QuickCablingPanel: React.FC = () => {
             <button
               type="button"
               onClick={() => setExpanded(!expanded)}
-              className="flex items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-slate-700"
+              className="flex items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
             >
-              <Cable className="h-3.5 w-3.5 text-amber-400" />
+              <Cable className="h-3.5 w-3.5 text-sky-400" />
               <span>Kabel ({cables.length})</span>
               {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
             </button>
@@ -138,7 +138,7 @@ export const QuickCablingPanel: React.FC = () => {
                 <select
                   value={fromPort}
                   onChange={(e) => setFromPort(e.target.value)}
-                  className="mt-0.5 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-white"
+                  className="mt-0.5 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-200"
                 >
                   {ALL_PORTS.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -147,13 +147,13 @@ export const QuickCablingPanel: React.FC = () => {
                   ))}
                 </select>
               </div>
-              <div className="hidden text-center font-mono text-sky-400 sm:col-span-1 sm:block">══▶</div>
+              <div className="hidden text-center font-mono text-slate-500 sm:col-span-1 sm:block">══▶</div>
               <div className="sm:col-span-4">
                 <label className="text-[10px] text-slate-400">{t.targetPort}</label>
                 <select
                   value={toPort}
                   onChange={(e) => setToPort(e.target.value)}
-                  className="mt-0.5 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-white"
+                  className="mt-0.5 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-200"
                 >
                   {ALL_PORTS.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -166,7 +166,7 @@ export const QuickCablingPanel: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleConnect}
-                  className="w-full rounded bg-emerald-600 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                  className="w-full rounded bg-sky-600 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
                 >
                   {t.connectCable}
                 </button>
@@ -183,8 +183,8 @@ export const QuickCablingPanel: React.FC = () => {
                     onClick={() => setColor(opt.id)}
                     className={`flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] ${
                       color === opt.id
-                        ? 'border-white bg-slate-800 text-white'
-                        : 'border-slate-800 bg-slate-950 text-slate-400'
+                        ? 'border-white bg-slate-800 font-semibold text-white'
+                        : 'border-slate-700 bg-slate-900 text-slate-400'
                     }`}
                   >
                     <span
@@ -214,9 +214,9 @@ export const QuickCablingPanel: React.FC = () => {
                   cables.map((c) => (
                     <div
                       key={c.id}
-                      className="flex items-center justify-between rounded bg-slate-950 px-2 py-1 font-mono text-[10px]"
+                      className="flex items-center justify-between rounded bg-slate-900 px-2 py-1 font-mono text-[10px]"
                     >
-                      <div className="flex items-center gap-1.5 truncate text-slate-200">
+                      <div className="flex items-center gap-1.5 truncate text-slate-300">
                         <span
                           className="inline-block h-2 w-2 shrink-0 rounded-sm"
                           style={{ backgroundColor: CABLE_COLOR_HEX[c.color] }}

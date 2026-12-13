@@ -114,7 +114,7 @@ export const PhoneEmulator: React.FC = () => {
   };
 
   return (
-    <div className="flex h-full flex-col bg-slate-950 p-3 text-slate-100">
+    <div className="flex h-full flex-col bg-[#0B1120] p-3 text-slate-100">
       {/* Endpoint Selector Bar */}
       <div className="mb-2.5 flex flex-wrap items-center gap-1">
         {phones.map((p) => {
@@ -136,14 +136,14 @@ export const PhoneEmulator: React.FC = () => {
               }}
               className={`rounded border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                 p.id === phone.id
-                  ? 'border-sky-500 bg-sky-950/70 text-white'
+                  ? 'border-sky-500 bg-sky-600 text-white'
                   : isRinging
                   ? 'border-amber-400 bg-amber-950/70 text-amber-200'
-                  : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
+                  : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
               }`}
             >
               <span className="font-mono">{subNum || slotTag}</span>
-              <span className="ml-1 text-[10px] opacity-75">
+              <span className="ml-1 text-[10px] opacity-80">
                 {isRinging ? 'RING' : st.registered ? 'OK' : !subNum ? 'KOSONG' : 'OFF'}
               </span>
             </button>
@@ -154,8 +154,8 @@ export const PhoneEmulator: React.FC = () => {
           onClick={() => setShowSopGuide((v) => !v)}
           className={`ml-auto rounded border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
             showSopGuide
-              ? 'border-emerald-500 bg-emerald-950/70 text-emerald-200'
-              : 'border-sky-700/70 bg-sky-950/50 text-sky-200 hover:border-sky-500'
+              ? 'border-sky-500 bg-sky-600 text-white'
+              : 'border-sky-500/50 bg-sky-950/60 text-sky-300 hover:bg-sky-900/70'
           }`}
         >
           {showSopGuide ? 'Tutup Panduan SOP' : 'Panduan & Simulasi Baru (SOP)'}
@@ -163,7 +163,7 @@ export const PhoneEmulator: React.FC = () => {
       </div>
 
       {/* Desk Phone Hardware Bezel */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-xl border border-slate-800 bg-slate-900 p-3">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-xl border border-slate-800 bg-slate-900 p-3 text-slate-100">
         {showSopGuide && (
           <div className="mb-3">
             <NewExtensionSopGuide

@@ -25,6 +25,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.font-montserrat,
+.font-montserrat .font-mono,
+.font-montserrat select,
+.font-montserrat button {
+  font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+}
+
 /* Custom slim scrollbars for workstation panels */
 ::-webkit-scrollbar {
   width: 6px;

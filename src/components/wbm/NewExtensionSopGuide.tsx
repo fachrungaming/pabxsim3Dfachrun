@@ -359,11 +359,11 @@ export const NewExtensionSopGuide: React.FC<NewExtensionSopGuideProps> = ({
   const isDark = mode === 'phone';
 
   const containerCls = isDark
-    ? 'rounded-lg border border-slate-700/80 bg-slate-900/90 p-2.5 text-slate-100 space-y-2.5'
+    ? 'rounded-lg border border-sky-500/30 bg-slate-950/80 p-2.5 text-slate-200 space-y-2.5'
     : 'rounded-[3px] border border-[#b9c0c7] bg-[#f8fafc] p-2.5 text-[#1f2937] space-y-2.5';
 
   const cardCls = isDark
-    ? 'rounded border border-slate-800 bg-slate-950/70 p-2'
+    ? 'rounded border border-slate-800 bg-slate-900/90 p-2'
     : 'rounded-[2px] border border-[#cbd5e1] bg-white p-2';
 
   const inputCls = isDark
@@ -385,7 +385,7 @@ export const NewExtensionSopGuide: React.FC<NewExtensionSopGuideProps> = ({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 border-current/10">
         <div>
-          <div className={`text-[11.5px] font-bold ${isDark ? 'text-white' : 'text-[#111827]'}`}>
+          <div className={`text-[11.5px] font-bold ${isDark ? 'text-sky-300' : 'text-[#111827]'}`}>
             Panduan & Simulasi Penambahan + Instalasi Ekstensi Baru (SOP Pengoperasian)
           </div>
           <div className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-[#4b5563]'}`}>
@@ -433,17 +433,17 @@ export const NewExtensionSopGuide: React.FC<NewExtensionSopGuideProps> = ({
               className={`px-1.5 py-1 text-left rounded-[2px] border text-[10px] transition-colors cursor-pointer ${
                 active
                   ? isDark
-                    ? 'border-sky-400 bg-sky-950/70 text-white'
+                    ? 'border-sky-500 bg-sky-500/20 text-white'
                     : 'border-[#65a30d] bg-[#f3f7ec] text-[#111827]'
                   : isDark
-                  ? 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-600'
+                  ? 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600'
                   : 'border-[#d1d5db] bg-white text-[#374151] hover:bg-[#f9fafb]'
               }`}
             >
               <div className="font-semibold truncate">Slot #{idx + 1}</div>
               <div className="font-mono text-[9.5px] flex items-center justify-between gap-1">
                 <span>{sub || '----'}</span>
-                <span className={slotReg ? (isDark ? 'text-emerald-400' : 'text-[#15803d]') : isDark ? 'text-slate-500' : 'text-[#9ca3af]'}>
+                <span className={slotReg ? (isDark ? 'text-emerald-400' : 'text-[#15803d]') : isDark ? 'text-amber-400' : 'text-[#9ca3af]'}>
                   {slotReg ? 'REG' : 'KOSONG'}
                 </span>
               </div>
@@ -454,7 +454,7 @@ export const NewExtensionSopGuide: React.FC<NewExtensionSopGuideProps> = ({
 
       {/* Target Parameter Editor for Active Slot */}
       <div className={cardCls}>
-        <div className={`text-[10.5px] font-bold mb-1.5 ${isDark ? 'text-sky-300' : 'text-[#365314]'}`}>
+        <div className={`text-[10.5px] font-bold mb-1.5 ${isDark ? 'text-emerald-300' : 'text-[#365314]'}`}>
           Parameter Target {preset.slotLabel} ({preset.switchPortLabel})
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 tabular-nums">
@@ -530,7 +530,7 @@ export const NewExtensionSopGuide: React.FC<NewExtensionSopGuideProps> = ({
               <div className="min-w-0">
                 <div className="font-bold">
                   01. Sambungkan Kabel UTP PoE & Daya Perangkat
-                  <span className={`ml-2 font-mono text-[9.5px] ${step1Done ? (isDark ? 'text-emerald-400' : 'text-[#15803d]') : isDark ? 'text-amber-300' : 'text-[#b45309]'}`}>
+                  <span className={`ml-2 font-mono text-[9.5px] ${step1Done ? (isDark ? 'text-emerald-400' : 'text-[#15803d]') : isDark ? 'text-amber-400' : 'text-[#b45309]'}`}>
                     {step1Done ? 'TERHUBUNG' : 'BELUM TERPASANG'}
                   </span>
                 </div>
@@ -558,7 +558,7 @@ export const NewExtensionSopGuide: React.FC<NewExtensionSopGuideProps> = ({
               <div className="min-w-0">
                 <div className="font-bold">
                   02. Login Akun WBM (SOP Hal. 5–7 · Minimal Role Enhanced)
-                  <span className={`ml-2 font-mono text-[9.5px] ${wbmRoleOk ? (isDark ? 'text-emerald-400' : 'text-[#15803d]') : isDark ? 'text-amber-300' : 'text-[#b45309]'}`}>
+                  <span className={`ml-2 font-mono text-[9.5px] ${wbmRoleOk ? (isDark ? 'text-emerald-400' : 'text-[#15803d]') : isDark ? 'text-amber-400' : 'text-[#b45309]'}`}>
                     {wbmSessionUser ? `${wbmSessionUser.username} (${wbmSessionUser.role})` : 'BELUM LOGIN'}
                   </span>
                 </div>
@@ -586,7 +586,7 @@ export const NewExtensionSopGuide: React.FC<NewExtensionSopGuideProps> = ({
               <div className="min-w-0">
                 <div className="font-bold">
                   03. Tambah Ekstensi di WBM (SOP II.2.1.1 Hal. 11–13)
-                  <span className={`ml-2 font-mono text-[9.5px] ${step3Done ? (isDark ? 'text-emerald-400' : 'text-[#15803d]') : isDark ? 'text-amber-300' : 'text-[#b45309]'}`}>
+                  <span className={`ml-2 font-mono text-[9.5px] ${step3Done ? (isDark ? 'text-emerald-400' : 'text-[#15803d]') : isDark ? 'text-amber-400' : 'text-[#b45309]'}`}>
                     {step3Done ? `EXT ${existingExt?.callno} READY` : 'BELUM TERDAFTAR'}
                   </span>
                 </div>
@@ -635,7 +635,7 @@ export const NewExtensionSopGuide: React.FC<NewExtensionSopGuideProps> = ({
               <div className="min-w-0 space-y-1">
                 <div className="font-bold">
                   04. Instalasi IP Phone Baru via Menu Admin 1+0+3 (SOP III.1.1 Hal. 36–41)
-                  <span className={`ml-2 font-mono text-[9.5px] ${step4Done ? (isDark ? 'text-emerald-400' : 'text-[#15803d]') : isDark ? 'text-amber-300' : 'text-[#b45309]'}`}>
+                  <span className={`ml-2 font-mono text-[9.5px] ${step4Done ? (isDark ? 'text-emerald-400' : 'text-[#15803d]') : isDark ? 'text-amber-400' : 'text-[#b45309]'}`}>
                     {reg.registered ? 'REGISTERED' : reg.reason.toUpperCase()}
                   </span>
                 </div>
@@ -710,7 +710,7 @@ export const NewExtensionSopGuide: React.FC<NewExtensionSopGuideProps> = ({
         <div
           className={`px-2.5 py-1.5 rounded-[2px] border text-[10.5px] font-medium ${
             isDark
-              ? 'border-sky-500/40 bg-sky-950/60 text-sky-200'
+              ? 'border-emerald-500/40 bg-emerald-950/60 text-emerald-200'
               : 'border-[#8dc63f] bg-[#f3f7ec] text-[#365314]'
           }`}
         >

@@ -78,17 +78,17 @@ export const WelcomeTourModal: React.FC = () => {
 
   if (showWelcomeModal) {
     return (
-      <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4">
-        <div className="w-full max-w-lg rounded-2xl border border-slate-700 bg-[#0F172A] p-6 text-slate-100 shadow-2xl">
+      <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+        <div className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-6 text-slate-100 shadow-2xl">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-medium text-sky-400">
+            <div className="flex items-center gap-2 text-xs font-semibold text-sky-400">
               <Cpu className="h-4 w-4" />
               <span>Unify OpenScape Business X8 · Airport Technology Lab</span>
             </div>
             <button
               type="button"
               onClick={() => setShowWelcomeModal(false)}
-              className="rounded p-1 text-slate-400 hover:text-white"
+              className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
               aria-label="Close welcome modal"
             >
               <X className="h-4 w-4" />
@@ -133,7 +133,7 @@ export const WelcomeTourModal: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowWelcomeModal(false)}
-              className="flex-1 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800"
+              className="flex-1 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-700"
             >
               {t.welcomeExplore}
             </button>
@@ -150,12 +150,12 @@ export const WelcomeTourModal: React.FC = () => {
   const remainingSec = Math.max(0, Math.ceil((durationMs - elapsedMs) / 1000));
 
   return (
-    <div className="no-print fixed bottom-20 left-4 z-50 max-h-[72vh] w-[calc(100vw-2rem)] max-w-md overflow-y-auto rounded-xl border border-sky-500/50 bg-[#0F172A]/95 p-4 text-slate-100 shadow-2xl">
+    <div className="no-print fixed bottom-20 left-4 z-50 max-h-[72vh] w-[calc(100vw-2rem)] max-w-md overflow-y-auto rounded-xl border border-sky-500/40 bg-slate-900/95 p-4 text-slate-100 shadow-2xl">
       {/* Header Metadata & Close */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-sky-400 tabular-nums">
           <Compass className="h-3.5 w-3.5 shrink-0" />
-          <span className="font-semibold">
+          <span>
             {language === 'id' ? 'TUR PERALATAN' : 'EQUIPMENT TOUR'} ·{' '}
             {String(tourStep + 1).padStart(2, '0')} / {TOUR_STEPS.length}
           </span>
@@ -163,7 +163,7 @@ export const WelcomeTourModal: React.FC = () => {
         <button
           type="button"
           onClick={endTour}
-          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
           aria-label="Tutup tur"
         >
           <X className="h-4 w-4" />
@@ -181,18 +181,18 @@ export const WelcomeTourModal: React.FC = () => {
       </div>
 
       {/* Equipment Title & Technical Spec Line */}
-      <h3 className="mt-2.5 text-sm font-bold leading-snug text-white">
+      <h3 className="mt-2.5 text-sm font-semibold leading-snug text-white">
         {tourStep + 1}. {language === 'id' ? step.titleId : step.titleEn}
       </h3>
-      <div className="mt-0.5 font-mono text-[11px] text-emerald-400 tabular-nums">
+      <div className="mt-0.5 font-mono text-[11px] font-medium text-emerald-300 tabular-nums">
         {step.specLine}
       </div>
 
       {/* Educational Description */}
-      <p className="mt-2 text-xs leading-relaxed text-slate-200">
+      <p className="mt-2 text-xs leading-relaxed text-slate-300">
         {language === 'id' ? step.bodyId : step.bodyEn}
       </p>
-      <p className="mt-1.5 border-t border-slate-800/90 pt-1.5 text-[11px] leading-relaxed text-sky-300/90">
+      <p className="mt-1.5 border-t border-slate-800 pt-1.5 text-[11px] leading-relaxed text-amber-300/95">
         {language === 'id' ? step.tipId : step.tipEn}
       </p>
 
@@ -220,8 +220,8 @@ export const WelcomeTourModal: React.FC = () => {
               onClick={() => setPace(p)}
               className={`whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[10px] transition-colors ${
                 pace === p
-                  ? 'border-sky-500/70 bg-sky-950 text-sky-200'
-                  : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
+                  ? 'border-sky-500/60 bg-sky-600/30 text-sky-200'
+                  : 'border-slate-700 bg-slate-800 text-slate-400 hover:text-slate-200'
               }`}
             >
               {p === 'slow'
@@ -246,7 +246,7 @@ export const WelcomeTourModal: React.FC = () => {
           aria-label={language === 'id' ? 'Pilih peralatan tur' : 'Select tour equipment'}
           value={tourStep}
           onChange={(e) => setTourStep(Number(e.target.value))}
-          className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-200 focus:border-sky-500 focus:outline-none"
+          className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 focus:border-sky-500 focus:outline-none"
         >
           {TOUR_STEPS.map((st, idx) => (
             <option key={st.deviceId} value={idx} className="bg-slate-900 text-slate-100">
@@ -259,7 +259,7 @@ export const WelcomeTourModal: React.FC = () => {
           <button
             type="button"
             onClick={() => setPaused((p) => !p)}
-            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-800"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
           >
             {paused ? <Play className="h-3 w-3 text-emerald-400" /> : <Pause className="h-3 w-3 text-amber-400" />}
             <span>{paused ? (language === 'id' ? 'Lanjut' : 'Resume') : language === 'id' ? 'Jeda' : 'Pause'}</span>
@@ -268,7 +268,7 @@ export const WelcomeTourModal: React.FC = () => {
           <button
             type="button"
             onClick={() => setTourStep(0)}
-            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-800"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
           >
             <RotateCcw className="h-3 w-3 text-sky-400" />
             <span>{language === 'id' ? 'Ulangi' : 'Restart'}</span>
@@ -281,7 +281,7 @@ export const WelcomeTourModal: React.FC = () => {
           type="button"
           disabled={tourStep === 0}
           onClick={prevTourStep}
-          className="flex items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+          className="flex items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-40"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>{language === 'id' ? 'Sebelumnya' : 'Prev'}</span>

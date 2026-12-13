@@ -68,11 +68,11 @@ export default function App() {
 
         {/* 4. Right Software Simulator & Grader Panel */}
         {showRightPanel && (
-          <aside className="flex h-[54vh] w-full shrink-0 flex-col border-t border-slate-800 bg-slate-950 lg:h-full lg:w-[470px] lg:border-t-0 lg:border-l xl:w-[510px]">
+          <aside className="flex h-[54vh] w-full shrink-0 flex-col border-t border-slate-800 bg-[#0F172A] lg:h-full lg:w-[470px] lg:border-t-0 lg:border-l xl:w-[510px]">
             {/* 6-Tab Workstation Navigation */}
             <nav
               aria-label="Workstation Simulators"
-              className="grid shrink-0 grid-cols-3 gap-1 border-b border-slate-800 bg-[#0F172A] p-1.5"
+              className="font-montserrat grid shrink-0 grid-cols-3 gap-1 border-b border-slate-800 bg-[#0B1120] p-1.5"
             >
               {tabs.map((tab) => {
                 const Icon = tab.icon;
@@ -88,8 +88,8 @@ export default function App() {
                       active
                         ? 'bg-sky-600 text-white'
                         : hasCallAlert
-                        ? 'border border-amber-500/50 bg-amber-950/50 text-amber-200 hover:bg-amber-900/60'
-                        : 'bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white'
+                        ? 'border border-amber-500/60 bg-amber-950/50 text-amber-200 hover:bg-amber-900/60'
+                        : 'bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />

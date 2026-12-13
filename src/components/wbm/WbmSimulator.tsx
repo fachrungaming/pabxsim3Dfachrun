@@ -1,17 +1,25 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
   Check,
   ChevronDown,
   ChevronRight,
+  Globe,
   Lock,
   LogOut,
+  Minus,
+  MoreVertical,
   Pencil,
   Plus,
   RefreshCw,
+  RotateCw,
   ShieldAlert,
+  Square,
   Terminal,
   Trash2,
+  X,
   XCircle,
 } from 'lucide-react';
 import {
@@ -418,29 +426,81 @@ export const WbmSimulator: React.FC = () => {
 
   return (
     <div className="flex flex-col h-full bg-[#eef0f2] text-[#22252a] select-text">
-      {/* Authentic Browser URL Bar (SOP Pengoperasian p. 5) */}
-      <div className="px-2.5 py-1.5 bg-[#e6e9ed] border-b border-[#c5cbd3] flex items-center gap-2 shrink-0">
-        <div className="flex items-center gap-1">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f56]" />
-          <span className="w-2.5 h-2.5 rounded-full bg-[#ffbd2e]" />
-          <span className="w-2.5 h-2.5 rounded-full bg-[#27c93f]" />
+      {/* Windows Chrome Browser Frame Header (SOP Pengoperasian p. 5) */}
+      <div className="shrink-0 bg-[#dee1e6] border-b border-[#dadce0] select-none">
+        {/* Chrome Windows Tab Strip + Window Caption Controls */}
+        <div className="flex items-end justify-between pl-2 pt-1 gap-1">
+          <div className="flex items-end gap-1 min-w-0">
+            {/* Active Chrome Tab */}
+            <div className="flex items-center gap-1.5 bg-white text-[#202124] rounded-t-[8px] px-2.5 py-1 text-[10.5px] font-medium max-w-[230px] shadow-[0_-1px_2px_rgba(0,0,0,0.05)]">
+              <Globe className="w-3 h-3 text-[#5f6368] shrink-0" />
+              <span className="truncate">OpenScape Business Assistant</span>
+              <X className="w-3 h-3 text-[#5f6368] shrink-0 ml-1 rounded-full hover:bg-[#e8eaed]" />
+            </div>
+            <span
+              className="mb-1 flex h-5 w-5 items-center justify-center rounded-full text-[#5f6368] hover:bg-[#cfd4dc]"
+              aria-hidden="true"
+            >
+              <Plus className="w-3 h-3" />
+            </span>
+          </div>
+
+          {/* Windows Minimize / Maximize / Close Buttons */}
+          <div className="flex items-center self-stretch -mt-1 text-[#3c4043]">
+            <span className="flex h-7 w-8 items-center justify-center hover:bg-[#cfd4dc]" aria-hidden="true">
+              <Minus className="w-3 h-3" />
+            </span>
+            <span className="flex h-7 w-8 items-center justify-center hover:bg-[#cfd4dc]" aria-hidden="true">
+              <Square className="w-2.5 h-2.5" />
+            </span>
+            <span
+              className="flex h-7 w-9 items-center justify-center hover:bg-[#e81123] hover:text-white transition-colors"
+              aria-hidden="true"
+            >
+              <X className="w-3.5 h-3.5" />
+            </span>
+          </div>
         </div>
-        <div className="flex-1 flex items-center gap-1.5 px-2 py-0.5 rounded bg-white border border-[#c5cbd3] text-[10.5px] font-mono text-[#374151] overflow-hidden">
-          <span className="text-[#b91c1c] font-semibold shrink-0 flex items-center gap-0.5">
-            <AlertTriangle className="w-3 h-3" /> Not secure
+
+        {/* Chrome Navigation + Omnibox Toolbar */}
+        <div className="flex items-center gap-1.5 bg-white px-2 py-1 border-t border-[#e8eaed]">
+          <div className="flex items-center gap-0.5 text-[#5f6368] shrink-0">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-[#f1f3f4]" aria-hidden="true">
+              <ArrowLeft className="w-3.5 h-3.5" />
+            </span>
+            <span className="flex h-6 w-6 items-center justify-center rounded-full text-[#bdc1c6]" aria-hidden="true">
+              <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+            <span className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-[#f1f3f4]" aria-hidden="true">
+              <RotateCw className="w-3 h-3" />
+            </span>
+          </div>
+
+          {/* Chrome Pill Omnibox */}
+          <div className="flex-1 flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#f1f3f4] border border-transparent focus-within:border-[#1a73e8] focus-within:bg-white text-[10.5px] font-sans text-[#3c4043] overflow-hidden select-text">
+            <span className="text-[#d93025] font-medium shrink-0 flex items-center gap-1">
+              <AlertTriangle className="w-3 h-3" /> Not secure
+            </span>
+            <span className="text-[#9aa0a6]">|</span>
+            <span className="truncate text-[#202124]">
+              172.16.10.10
+              <span className="text-[#5f6368]">/management/admin/jsp/SiteMain.jsp</span>
+            </span>
+          </div>
+
+          <span
+            className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-semibold shrink-0 ${
+              isWbmReachable
+                ? 'bg-[#dcfce7] text-[#166534] border border-[#86efac]'
+                : 'bg-[#fee2e2] text-[#991b1b] border border-[#fca5a5]'
+            }`}
+          >
+            {isWbmReachable ? 'OK' : 'OFFLINE'}
           </span>
-          <span className="text-[#9ca3af]">|</span>
-          <span className="truncate">https://172.16.10.10/management/admin/jsp/SiteMain.jsp</span>
+          <span className="flex h-6 w-5 items-center justify-center rounded-full text-[#5f6368] hover:bg-[#f1f3f4] shrink-0" aria-hidden="true">
+            <MoreVertical className="w-3.5 h-3.5" />
+          </span>
         </div>
-        <span
-          className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-semibold shrink-0 ${
-            isWbmReachable
-              ? 'bg-[#dcfce7] text-[#166534] border border-[#86efac]'
-              : 'bg-[#fee2e2] text-[#991b1b] border border-[#fca5a5]'
-          }`}
-        >
-          {isWbmReachable ? '172.16.10.10 OK' : 'OFFLINE'}
-        </span>
       </div>
 
       {/* Physical Unreachable State */}

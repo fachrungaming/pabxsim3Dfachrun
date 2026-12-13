@@ -50,7 +50,7 @@ export const TrunkTester: React.FC = () => {
   };
 
   return (
-    <div className="flex h-full flex-col bg-slate-950 p-3 text-xs text-slate-100">
+    <div className="flex h-full flex-col bg-[#0B1120] p-3 text-xs text-slate-200">
       <div className="mb-2.5 flex items-center justify-between">
         <div>
           <div className="font-semibold text-white">SIP / Analog / Mobile One-Number Tester</div>
@@ -61,12 +61,12 @@ export const TrunkTester: React.FC = () => {
       </div>
 
       {/* Mode Switch (3 Modes) */}
-      <div className="mb-3 grid grid-cols-3 gap-1 rounded bg-slate-900 p-1">
+      <div className="mb-3 grid grid-cols-3 gap-1 rounded border border-slate-800 bg-slate-900 p-1">
         <button
           type="button"
           onClick={() => setSource('SIP')}
           className={`flex items-center justify-center gap-1 rounded py-1.5 text-[11px] font-medium cursor-pointer ${
-            source === 'SIP' ? 'bg-orange-600 text-white' : 'text-slate-400 hover:text-white'
+            source === 'SIP' ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <Globe className="h-3.5 w-3.5" />
@@ -76,7 +76,7 @@ export const TrunkTester: React.FC = () => {
           type="button"
           onClick={() => setSource('Analog')}
           className={`flex items-center justify-center gap-1 rounded py-1.5 text-[11px] font-medium cursor-pointer ${
-            source === 'Analog' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'
+            source === 'Analog' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <Radio className="h-3.5 w-3.5" />
@@ -86,7 +86,7 @@ export const TrunkTester: React.FC = () => {
           type="button"
           onClick={() => setSource('Mobile')}
           className={`flex items-center justify-center gap-1 rounded py-1.5 text-[11px] font-medium cursor-pointer ${
-            source === 'Mobile' ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'
+            source === 'Mobile' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <Smartphone className="h-3.5 w-3.5" />
@@ -97,9 +97,9 @@ export const TrunkTester: React.FC = () => {
       {source === 'Mobile' ? (
         <div className="space-y-3 min-h-0 flex-1 overflow-y-auto">
           {/* Active Mobile Integration Rules */}
-          <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3 space-y-2">
+          <div className="rounded-lg border border-emerald-500/30 bg-slate-900/70 p-3 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-cyan-300 flex items-center gap-1.5">
+              <span className="font-semibold text-emerald-300 flex items-center gap-1.5">
                 <Smartphone className="h-3.5 w-3.5" /> Virtual Smartphone (One Number Service)
               </span>
               <span className="text-[10px] font-mono text-slate-400">
@@ -120,8 +120,8 @@ export const TrunkTester: React.FC = () => {
                     onClick={() => setSelectedMobile(m.mobileNumber)}
                     className={`w-full rounded border px-2.5 py-1.5 text-left flex items-center justify-between cursor-pointer ${
                       selectedMobile === m.mobileNumber
-                        ? 'border-cyan-500 bg-cyan-950/50 text-white'
-                        : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700'
+                        ? 'border-emerald-500/60 bg-emerald-950/30 text-white'
+                        : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700'
                     }`}
                   >
                     <div>
@@ -132,7 +132,7 @@ export const TrunkTester: React.FC = () => {
                     </div>
                     <span
                       className={`px-1.5 py-0.5 rounded font-mono text-[9.5px] font-bold ${
-                        m.enabled ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-slate-800 text-slate-500'
+                        m.enabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-500'
                       }`}
                     >
                       {m.enabled ? 'ACTIVE' : 'OFF'}
@@ -157,8 +157,8 @@ export const TrunkTester: React.FC = () => {
                     key={c.id}
                     className={`rounded border p-2.5 space-y-2 ${
                       c.status === 'ringing'
-                        ? 'border-amber-500/60 bg-amber-950/30'
-                        : 'border-emerald-500/60 bg-emerald-950/30'
+                        ? 'border-amber-500/50 bg-amber-950/30'
+                        : 'border-emerald-500/50 bg-emerald-950/30'
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -171,7 +171,7 @@ export const TrunkTester: React.FC = () => {
                           {c.callerName} (Office Ext {c.calleeNumber})
                         </div>
                       </div>
-                      <span className="font-mono text-[10px] uppercase font-bold text-cyan-300">
+                      <span className="font-mono text-[10px] uppercase font-bold text-amber-300">
                         {c.status}
                       </span>
                     </div>
@@ -180,7 +180,7 @@ export const TrunkTester: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => mobileAnswerCall(c.id)}
-                          className="flex-1 flex items-center justify-center gap-1 rounded bg-emerald-600 hover:bg-emerald-500 py-1.5 text-[11px] font-bold text-white cursor-pointer"
+                          className="flex-1 flex items-center justify-center gap-1 rounded bg-emerald-600 hover:bg-emerald-500 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
                         >
                           <PhoneCall className="h-3.5 w-3.5" /> Answer on Mobile
                         </button>
@@ -188,7 +188,7 @@ export const TrunkTester: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => mobileHangupCall(c.id)}
-                        className="flex-1 flex items-center justify-center gap-1 rounded bg-rose-600 hover:bg-rose-500 py-1.5 text-[11px] font-bold text-white cursor-pointer"
+                        className="flex-1 flex items-center justify-center gap-1 rounded bg-rose-600 hover:bg-rose-500 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
                       >
                         <PhoneOff className="h-3.5 w-3.5" /> Hangup
                       </button>
@@ -218,7 +218,7 @@ export const TrunkTester: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => mobileOriginateCall(selectedMobile, mobileDialTarget)}
-                  className="flex items-center gap-1 rounded bg-cyan-600 hover:bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                  className="flex items-center gap-1 rounded bg-sky-600 hover:bg-sky-500 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                 >
                   <PhoneCall className="h-3.5 w-3.5" /> Dial
                 </button>
@@ -259,7 +259,7 @@ export const TrunkTester: React.FC = () => {
                       setIsAnonymous(false);
                       setCallerNumber(p.val);
                     }}
-                    className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-[10px] text-slate-300 hover:border-sky-500 cursor-pointer"
+                    className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] text-slate-300 hover:border-slate-500 cursor-pointer"
                   >
                     {p.label}
                   </button>
@@ -287,7 +287,7 @@ export const TrunkTester: React.FC = () => {
                   <select
                     value={dialedDid}
                     onChange={(e) => setDialedDid(e.target.value)}
-                    className="rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px] text-sky-300"
+                    className="rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px] text-slate-200"
                   >
                     {sipTrunk.msnEntries.map((m) => (
                       <option key={m.id} value={m.didNumber}>
@@ -315,7 +315,7 @@ export const TrunkTester: React.FC = () => {
               </div>
             )}
 
-            <div className="flex items-center justify-between rounded bg-slate-950 px-2.5 py-1.5 text-[11px]">
+            <div className="flex items-center justify-between rounded border border-slate-800 bg-slate-950/60 px-2.5 py-1.5 text-[11px]">
               <span className="text-slate-400">Blacklist WBM:</span>
               <span className={blacklist.enabled ? 'text-amber-300' : 'text-slate-500'}>
                 {blacklist.enabled ? `AKTIF (${blacklist.numbers.length} nomor)` : 'NONAKTIF'}
@@ -325,7 +325,7 @@ export const TrunkTester: React.FC = () => {
             <button
               type="button"
               onClick={handleTestCall}
-              className="flex w-full items-center justify-center gap-1.5 rounded bg-orange-600 py-2 text-xs font-semibold text-white hover:bg-orange-500 cursor-pointer"
+              className="flex w-full items-center justify-center gap-1.5 rounded bg-sky-600 py-2 text-xs font-semibold text-white hover:bg-sky-500 cursor-pointer"
             >
               <PhoneIncoming className="h-4 w-4" />
               Simulasikan Panggilan Masuk ({source})
@@ -333,8 +333,8 @@ export const TrunkTester: React.FC = () => {
           </div>
 
           {externalActiveCalls.length > 0 && (
-            <div className="mt-2.5 space-y-1.5 rounded-lg border border-emerald-700/40 bg-emerald-950/20 p-2.5">
-              <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-300">
+            <div className="mt-2.5 space-y-1.5 rounded-lg border border-sky-500/40 bg-sky-950/35 p-2.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-sky-300">
                 <span className="flex items-center gap-1.5">
                   <Smartphone className="h-3.5 w-3.5" /> Panggilan Handphone Eksternal Aktif ({externalActiveCalls.length})
                 </span>
@@ -342,14 +342,14 @@ export const TrunkTester: React.FC = () => {
               {externalActiveCalls.map((c) => (
                 <div
                   key={c.id}
-                  className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-950/90 px-2.5 py-1.5"
+                  className="flex items-center justify-between gap-2 rounded border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5"
                 >
                   <div className="min-w-0">
                     <div className="truncate font-mono text-[11px] font-semibold text-white">
                       {c.callerNumber} → {c.connectedExtension || c.calleeNumber}
                     </div>
                     <div className="text-[10px] text-slate-400">
-                      Status: <span className="uppercase font-semibold text-amber-300">{c.status}</span> · {c.calleeName}
+                      Status: <span className="uppercase text-amber-300">{c.status}</span> · {c.calleeName}
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
@@ -357,7 +357,7 @@ export const TrunkTester: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => mobileAnswerCall(c.id)}
-                        className="flex items-center gap-1 rounded bg-cyan-600 px-2 py-1 text-[10.5px] font-semibold text-white hover:bg-cyan-500 cursor-pointer"
+                        className="flex items-center gap-1 rounded bg-emerald-600 px-2 py-1 text-[10.5px] font-semibold text-white hover:bg-emerald-500 cursor-pointer"
                       >
                         <PhoneCall className="h-3 w-3" /> Jawab
                       </button>
@@ -388,10 +388,10 @@ export const TrunkTester: React.FC = () => {
               key={tr.id}
               className={`rounded border p-2.5 ${
                 tr.outcome === 'Ringing'
-                  ? 'border-emerald-600/50 bg-emerald-950/30'
+                  ? 'border-emerald-500/40 bg-emerald-950/20'
                   : tr.outcome === 'Rejected (Blacklist)'
-                  ? 'border-rose-500/50 bg-rose-950/40'
-                  : 'border-amber-500/50 bg-amber-950/30'
+                  ? 'border-rose-500/40 bg-rose-950/20'
+                  : 'border-amber-500/40 bg-amber-950/20'
               }`}
             >
               <div className="flex items-center justify-between">

@@ -341,13 +341,13 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
         <div className="flex min-h-0 flex-col border-b border-slate-800 bg-[#0F172A] lg:col-span-5 lg:border-b-0 lg:border-r">
           {/* Sub-Tab Selector: Call Group vs Call Pickup */}
           <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-4 py-2.5">
-            <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 p-1">
+            <div className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 p-1">
               <button
                 type="button"
                 onClick={() => setGpTab('call-group')}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                   gpTab === 'call-group'
-                    ? 'bg-[#8dc63f] text-slate-950'
+                    ? 'bg-sky-600 text-white font-bold'
                     : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >
@@ -358,7 +358,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                 onClick={() => setGpTab('call-pickup')}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                   gpTab === 'call-pickup'
-                    ? 'bg-sky-600 text-white'
+                    ? 'bg-sky-600 text-white font-bold'
                     : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >
@@ -386,10 +386,10 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                   }}
                 />
 
-                <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2.5">
+                <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white">3A.2. Parameter Call Group / Hunt Baru</span>
-                    <span className="font-mono text-[10px] text-sky-300">Tipe: {cgType}</span>
+                    <span className="text-xs font-bold text-slate-100">3A.2. Parameter Call Group / Hunt Baru</span>
+                    <span className="font-mono text-[10px] text-sky-400">Tipe: {cgType}</span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 tabular-nums">
                     <div>
@@ -397,7 +397,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                       <input
                         value={cgNum}
                         onChange={(e) => setCgNum(e.target.value)}
-                        className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                       />
                     </div>
                     <div className="col-span-2">
@@ -405,7 +405,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                       <input
                         value={cgName}
                         onChange={(e) => setCgName(e.target.value)}
-                        className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
                       />
                     </div>
                   </div>
@@ -414,7 +414,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                     <select
                       value={cgType}
                       onChange={(e) => setCgType(e.target.value as CallGroupType)}
-                      className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                      className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
                     >
                       <option value="Group">Group (Parallel Ring — semua berdering serentak)</option>
                       <option value="Linear Hunt Group">Linear Hunt Group (berurutan dari atas)</option>
@@ -439,8 +439,8 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                             }
                             className={`rounded border px-2 py-0.5 font-mono text-[11px] cursor-pointer ${
                               sel
-                                ? 'border-[#8dc63f] bg-[#8dc63f] text-slate-950 font-bold'
-                                : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'
+                                ? 'border-sky-400 bg-sky-600 text-white font-bold'
+                                : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-500'
                             }`}
                           >
                             {sel ? '✓ ' : ''}
@@ -456,7 +456,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                         type="checkbox"
                         checked={cgMailbox}
                         onChange={(e) => setCgMailbox(e.target.checked)}
-                        className="accent-[#8dc63f]"
+                        className="accent-sky-500"
                       />
                       UC Smart Mailbox
                     </label>
@@ -465,7 +465,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                         type="checkbox"
                         checked={cgRecording}
                         onChange={(e) => setCgRecording(e.target.checked)}
-                        className="accent-[#8dc63f]"
+                        className="accent-sky-500"
                       />
                       Call Recording
                     </label>
@@ -482,9 +482,9 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                   onAction={handleSaveCallGroup}
                 />
 
-                <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2">
+                <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white">3A.4. Uji Panggil Call Group Live</span>
+                    <span className="text-xs font-bold text-slate-100">3A.4. Uji Panggil Call Group Live</span>
                     <span className="font-mono text-[10px] text-emerald-400">
                       {cgTestedOnce ? 'TERUJI' : 'SIAP UJI'}
                     </span>
@@ -493,7 +493,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                     <select
                       value={cgCallerPhoneId}
                       onChange={(e) => setCgCallerPhoneId(e.target.value)}
-                      className="flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-xs text-white"
+                      className="flex-1 rounded border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs text-slate-100"
                     >
                       {registeredPhones.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -525,10 +525,10 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
               </>
             ) : (
               <>
-                <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2.5">
+                <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white">3B.1. Buat Pickup Group (Setup → Call Pickup)</span>
-                    <span className={`font-mono text-[10px] ${pgSavedOnce ? 'text-emerald-400' : 'text-amber-300'}`}>
+                    <span className="text-xs font-bold text-slate-100">3B.1. Buat Pickup Group (Setup → Call Pickup)</span>
+                    <span className={`font-mono text-[10px] ${pgSavedOnce ? 'text-emerald-400' : 'text-amber-400'}`}>
                       {pgSavedOnce ? 'TERSIMPAN' : 'SIAP BUAT'}
                     </span>
                   </div>
@@ -537,7 +537,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                     <input
                       value={pgName}
                       onChange={(e) => setPgName(e.target.value)}
-                      className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                      className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
                     />
                   </div>
                   <div>
@@ -558,8 +558,8 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                             }
                             className={`rounded border px-2 py-0.5 font-mono text-[11px] cursor-pointer ${
                               sel
-                                ? 'border-sky-500 bg-sky-600 text-white font-bold'
-                                : 'border-slate-700 bg-slate-900 text-slate-300'
+                                ? 'border-sky-400 bg-sky-600 text-white font-bold'
+                                : 'border-slate-700 bg-slate-950 text-slate-300'
                             }`}
                           >
                             {sel ? '✓ ' : ''}
@@ -578,19 +578,19 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                   </button>
                 </div>
 
-                <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2.5">
+                <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white">3B.2. Key Programming (Pickup - group)</span>
+                    <span className="text-xs font-bold text-slate-100">3B.2. Key Programming (Pickup - group)</span>
                     <span
                       className={`font-mono text-[10px] ${
-                        hasPickupKeyConfigured || pgKeySavedOnce ? 'text-emerald-400' : 'text-amber-300'
+                        hasPickupKeyConfigured || pgKeySavedOnce ? 'text-emerald-400' : 'text-amber-400'
                       }`}
                     >
                       {hasPickupKeyConfigured ? 'KEY TERPROGRAM' : 'BELUM DIATUR'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400">
-                    SOP Hal. 26: Setelah membuat Pickup Group, buka Setup → Telephones → Key Programming dan atur tombol pada IP Phone penjemput menjadi <span className="font-mono text-white">Pickup - group</span>.
+                  <p className="text-[11px] text-slate-300">
+                    SOP Hal. 26: Setelah membuat Pickup Group, buka Setup → Telephones → Key Programming dan atur tombol pada IP Phone penjemput menjadi <span className="font-mono text-sky-300">Pickup - group</span>.
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
@@ -598,7 +598,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                       <select
                         value={pgTargetExt}
                         onChange={(e) => setPgTargetExt(e.target.value)}
-                        className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                       >
                         {pgMembers.map((m) => (
                           <option key={m} value={m}>
@@ -612,7 +612,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                       <select
                         value={pgKeySlot}
                         onChange={(e) => setPgKeySlot(Number(e.target.value))}
-                        className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
                       >
                         <option value={1}>Key 1</option>
                         <option value={2}>Key 2 (Rekomendasi)</option>
@@ -622,15 +622,15 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                   <button
                     type="button"
                     onClick={handleSavePickupKey}
-                    className="w-full rounded-md bg-[#8dc63f] py-1.5 text-xs font-bold text-slate-950 hover:bg-[#7eb534] cursor-pointer"
+                    className="w-full rounded-md bg-sky-600 py-1.5 text-xs font-bold text-white hover:bg-sky-500 cursor-pointer"
                   >
                     Program Key {pgKeySlot} = Pickup - group pada Ext {pgTargetExt}
                   </button>
                 </div>
 
-                <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2">
+                <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white">3B.3. Uji Simulasi Call Pickup Live</span>
+                    <span className="text-xs font-bold text-slate-100">3B.3. Uji Simulasi Call Pickup Live</span>
                     <span className={`font-mono text-[10px] ${pgTestedOnce ? 'text-emerald-400' : 'text-slate-400'}`}>
                       {pgTestedOnce ? 'PICKUP BERHASIL' : 'SIAP UJI'}
                     </span>
@@ -639,7 +639,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                     <button
                       type="button"
                       onClick={handleSimulateRingPeerForPickup}
-                      className="flex items-center justify-center gap-1.5 rounded-md border border-amber-500/60 bg-amber-950/40 px-2.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-900/50 cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 rounded-md border border-amber-500/50 bg-amber-950/40 px-2.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-900/50 cursor-pointer"
                     >
                       <PhoneIncoming className="h-3.5 w-3.5" />
                       1) Deringkan Rekan Grup
@@ -659,7 +659,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                   <button
                     type="button"
                     onClick={() => onGoToPhase('other-features')}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-800 border border-slate-700 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700 cursor-pointer"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-500/50 bg-emerald-600/20 px-4 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-600/30 cursor-pointer"
                   >
                     <span>Lanjut ke Fase 4: Fitur PABX Lainnya</span>
                     <ArrowRight className="h-4 w-4" />
@@ -670,7 +670,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
           </div>
 
           {(notice || lastCallNotice) && (
-            <div className="border-t border-slate-800 bg-slate-950 px-4 py-2 text-[11px] font-medium text-sky-300">
+            <div className="border-t border-slate-800 bg-slate-900 px-4 py-2 text-[11px] font-medium text-sky-300">
               {notice || lastCallNotice}
             </div>
           )}
@@ -722,16 +722,16 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
               </div>
 
               {/* Live Phone Ringing Stage */}
-              <div className="flex-1 rounded-lg border border-slate-800 bg-slate-950 p-4 space-y-3">
+              <div className="flex-1 rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                   <div>
-                    <div className="text-xs font-bold text-white">Monitor Dering Anggota Call Group [{cgNum}]</div>
+                    <div className="text-xs font-bold text-slate-100">Monitor Dering Anggota Call Group [{cgNum}]</div>
                     <div className="text-[11px] text-slate-400">
                       Menunjukkan ekstensi anggota yang sedang berdering/terhubung secara langsung sesuai tipe Hunt/Group.
                     </div>
                   </div>
                   {cgActiveCall && (
-                    <span className="rounded bg-emerald-950 px-2.5 py-1 font-mono text-[11px] font-bold text-emerald-300">
+                    <span className="rounded bg-amber-500/20 px-2.5 py-1 font-mono text-[11px] font-bold text-amber-300">
                       {cgActiveCall.status.toUpperCase()} ({cgActiveCall.callerNumber} → {cgActiveCall.calleeNumber})
                     </span>
                   )}
@@ -754,29 +754,29 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                         key={extNo}
                         className={`rounded-lg border p-3 transition-colors ${
                           isConnectedHere
-                            ? 'border-emerald-500 bg-emerald-950/40'
+                            ? 'border-emerald-500 bg-emerald-950/35'
                             : isRingingHere
                             ? 'border-amber-400 bg-amber-950/40'
-                            : 'border-slate-800 bg-slate-900/80'
+                            : 'border-slate-800 bg-slate-950'
                         }`}
                       >
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-mono font-bold text-white">
+                          <span className="font-mono font-bold text-slate-100">
                             #{idx + 1} · Ext {extNo}
                           </span>
                           <span
                             className={`font-mono text-[10px] font-bold ${
                               isConnectedHere
-                                ? 'text-emerald-300'
+                                ? 'text-emerald-400'
                                 : isRingingHere
                                 ? 'text-amber-300'
-                                : 'text-slate-400'
+                                : 'text-slate-500'
                             }`}
                           >
                             {isConnectedHere ? 'CONNECTED' : isRingingHere ? 'BERDERING' : ph ? 'IDLE' : 'NO PHONE'}
                           </span>
                         </div>
-                        <div className="mt-1 text-[11px] text-slate-300 truncate">
+                        <div className="mt-1 text-[11px] text-slate-400 truncate">
                           {extObj?.displayName || 'Ekstensi'}
                         </div>
                         {ph && (
@@ -846,10 +846,10 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
               </div>
 
               {/* Interactive Call Pickup Live Stage */}
-              <div className="flex-1 rounded-lg border border-slate-800 bg-slate-950 p-4 space-y-3">
+              <div className="flex-1 rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                   <div>
-                    <div className="text-xs font-bold text-white">
+                    <div className="text-xs font-bold text-slate-100">
                       Simulasi Penjemputan Panggilan (Call Pickup Stage)
                     </div>
                     <div className="text-[11px] text-slate-400">
@@ -874,25 +874,25 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                         key={ph.id}
                         className={`rounded-lg border p-3 ${
                           connectedCall
-                            ? 'border-emerald-500 bg-emerald-950/40'
+                            ? 'border-emerald-500 bg-emerald-950/35'
                             : ringingCall
                             ? 'border-amber-400 bg-amber-950/40'
                             : isPicker
-                            ? 'border-sky-500/70 bg-slate-900'
-                            : 'border-slate-800 bg-slate-900/70'
+                            ? 'border-sky-500/60 bg-slate-950'
+                            : 'border-slate-800 bg-slate-950'
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-mono text-xs font-bold text-white">
+                          <span className="font-mono text-xs font-bold text-slate-100">
                             Ext {ph.subscriberNumber} · {extObj?.displayName}
                           </span>
                           <span
                             className={`font-mono text-[10px] font-bold ${
                               connectedCall
-                                ? 'text-emerald-300'
+                                ? 'text-emerald-400'
                                 : ringingCall
                                 ? 'text-amber-300'
-                                : 'text-slate-400'
+                                : 'text-slate-500'
                             }`}
                           >
                             {connectedCall
@@ -920,7 +920,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                                 setPgTestedOnce(true);
                                 setNotice(usePbxStore.getState().lastCallNotice);
                               }}
-                              className="flex-1 rounded bg-sky-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-sky-500 cursor-pointer"
+                              className="flex-1 rounded bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-500 cursor-pointer"
                             >
                               Key {pickupKey.keyIndex}: {pickupKey.label || 'Pickup Grp'}
                             </button>
@@ -962,7 +962,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
   return (
     <div className="flex h-full flex-col">
       {/* Feature Selector Strip */}
-      <div className="shrink-0 border-b border-slate-800 bg-slate-950/90 px-4 py-2">
+      <div className="shrink-0 border-b border-slate-800 bg-slate-900 px-4 py-2">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {featureMenu.map((f) => {
@@ -977,11 +977,11 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                   }}
                   className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'border-[#8dc63f] bg-[#8dc63f] text-slate-950'
-                      : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-600 hover:text-white'
+                      ? 'border-sky-400 bg-sky-600 text-white font-bold'
+                      : 'border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500 hover:text-white'
                   }`}
                 >
-                  {f.label} <span className="ml-1 opacity-70 text-[10px]">({f.ref})</span>
+                  {f.label} <span className="ml-1 opacity-75 text-[10px]">({f.ref})</span>
                 </button>
               );
             })}
@@ -990,7 +990,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
             <button
               type="button"
               onClick={onFinish}
-              className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 whitespace-nowrap cursor-pointer"
+              className="rounded-md border border-emerald-500/50 bg-emerald-600/20 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-600/30 whitespace-nowrap cursor-pointer"
             >
               Selesai &amp; Kembali ke Lab 3D
             </button>
@@ -1007,7 +1007,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
               {/* 1. BLACKLIST */}
               {featureId === 'blacklist' && (
                 <>
-                  <div className="text-xs font-bold text-white">
+                  <div className="text-xs font-bold text-slate-100">
                     Simulasi Blacklist for Incoming Calls (SOP Bab II.2.4 · Hal. 27–28)
                   </div>
                   <SimStepCard
@@ -1023,10 +1023,10 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                       setNotice(`Blacklist ${!blacklist.enabled ? 'diaktifkan' : 'dinonaktifkan'}.`);
                     }}
                   />
-                  <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2">
-                    <div className="text-xs font-bold text-white">2. Tambahkan Pola Nomor / Wildcard (+62819+)</div>
-                    <p className="text-[11px] text-slate-400">
-                      SOP Hal. 28: Gunakan awalan kode negara (+62...) dan akhiri dengan tanda <span className="font-mono text-white">+</span> untuk memblokir seluruh awalan prefix.
+                  <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2">
+                    <div className="text-xs font-bold text-slate-100">2. Tambahkan Pola Nomor / Wildcard (+62819+)</div>
+                    <p className="text-[11px] text-slate-300">
+                      SOP Hal. 28: Gunakan awalan kode negara (+62...) dan akhiri dengan tanda <span className="font-mono text-sky-300">+</span> untuk memblokir seluruh awalan prefix.
                     </p>
                     <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
                       <input
@@ -1036,7 +1036,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                           ensureReadyWbm();
                           updateBlacklist({ blockAnonymous: e.target.checked });
                         }}
-                        className="accent-[#8dc63f]"
+                        className="accent-sky-500"
                       />
                       Block Anonymous Calls (Nomor Tersembunyi)
                     </label>
@@ -1044,7 +1044,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                       <input
                         value={blInput}
                         onChange={(e) => setBlInput(e.target.value)}
-                        className="flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                        className="flex-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                       />
                       <button
                         type="button"
@@ -1054,31 +1054,31 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                           addBlacklistNumber(blInput.trim());
                           setNotice(`Pola ${blInput.trim()} ditambahkan ke daftar Blacklist.`);
                         }}
-                        className="rounded-md bg-[#8dc63f] px-3 py-1 text-xs font-bold text-slate-950 hover:bg-[#7eb534] cursor-pointer"
+                        className="rounded-md bg-sky-600 px-3 py-1 text-xs font-bold text-white hover:bg-sky-500 cursor-pointer"
                       >
                         + Add Number
                       </button>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2">
-                    <div className="text-xs font-bold text-white">3. Uji Panggilan Masuk SIP Trunk</div>
+                  <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2">
+                    <div className="text-xs font-bold text-slate-100">3. Uji Panggilan Masuk SIP Trunk</div>
                     <div className="flex gap-1.5">
                       <input
                         value={blTestCaller}
                         onChange={(e) => setBlTestCaller(e.target.value)}
-                        className="flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                        className="flex-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                       />
                       <button
                         type="button"
                         onClick={() => handleRunBlacklistTest(false)}
-                        className="rounded-md bg-sky-600 px-3 py-1 text-xs font-bold text-white hover:bg-sky-500 cursor-pointer"
+                        className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-500 cursor-pointer"
                       >
                         Uji Caller
                       </button>
                       <button
                         type="button"
                         onClick={() => handleRunBlacklistTest(true)}
-                        className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer"
+                        className="rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         Uji Anonymous
                       </button>
@@ -1090,7 +1090,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
               {/* 2. VOICE GATEWAY / ITSP & MSN */}
               {featureId === 'voice-gateway' && (
                 <>
-                  <div className="text-xs font-bold text-white">
+                  <div className="text-xs font-bold text-slate-100">
                     Simulasi Voice Gateway / ITSP &amp; MSN (SOP Bab II.2.5 · Hal. 29–34)
                   </div>
                   <SimStepCard
@@ -1102,22 +1102,22 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                     actionLabel={isExpert ? 'Expert Aktif' : 'Aktifkan Expert'}
                     onAction={ensureReadyWbm}
                   />
-                  <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2">
-                    <div className="text-xs font-bold text-white">2. Tambah / Atur Routing DID (MSN Entry)</div>
-                    <p className="text-[11px] text-slate-400">
-                      SOP Hal. 32: Tepat 1 baris MSN wajib ditandai <span className="font-mono text-white">Default Entry</span> sebagai tujuan fallback panggilan PSTN masuk.
+                  <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2">
+                    <div className="text-xs font-bold text-slate-100">2. Tambah / Atur Routing DID (MSN Entry)</div>
+                    <p className="text-[11px] text-slate-300">
+                      SOP Hal. 32: Tepat 1 baris MSN wajib ditandai <span className="font-mono text-sky-300">Default Entry</span> sebagai tujuan fallback panggilan PSTN masuk.
                     </p>
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         value={msnDid}
                         onChange={(e) => setMsnDid(e.target.value)}
                         placeholder="DID Number"
-                        className="rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                        className="rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                       />
                       <select
                         value={msnTarget}
                         onChange={(e) => setMsnTarget(e.target.value)}
-                        className="rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                        className="rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                       >
                         {extensions.map((e) => (
                           <option key={e.id} value={e.callno}>
@@ -1132,7 +1132,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                           type="checkbox"
                           checked={msnMakeDefault}
                           onChange={(e) => setMsnMakeDefault(e.target.checked)}
-                          className="accent-[#8dc63f]"
+                          className="accent-sky-500"
                         />
                         Jadikan Default Entry
                       </label>
@@ -1148,14 +1148,14 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                           });
                           setNotice(res.msg);
                         }}
-                        className="rounded-md bg-[#8dc63f] px-3 py-1 text-xs font-bold text-slate-950 hover:bg-[#7eb534] cursor-pointer"
+                        className="rounded-md bg-sky-600 px-3 py-1 text-xs font-bold text-white hover:bg-sky-500 cursor-pointer"
                       >
                         + Tambah MSN
                       </button>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2">
-                    <div className="text-xs font-bold text-white">3. Apply &amp; Restart SIP Trunk + Uji DID</div>
+                  <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2">
+                    <div className="text-xs font-bold text-slate-100">3. Apply &amp; Restart SIP Trunk + Uji DID</div>
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
@@ -1164,7 +1164,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                           restartSipTrunk(true);
                           setNotice('Apply & Restart SIP Trunk TELKOM dijalankan (Registered).');
                         }}
-                        className="flex items-center gap-1 rounded-md bg-sky-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-500 cursor-pointer"
+                        className="flex items-center gap-1 rounded-md border border-sky-500/60 bg-sky-950/50 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-900/60 cursor-pointer"
                       >
                         <RefreshCw className="h-3.5 w-3.5" /> Apply &amp; Restart Trunk
                       </button>
@@ -1183,18 +1183,18 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
               {/* 3. CALL FORWARDING & VOICEMAIL */}
               {featureId === 'call-forward' && (
                 <>
-                  <div className="text-xs font-bold text-white">
+                  <div className="text-xs font-bold text-slate-100">
                     Simulasi Call Forwarding &amp; UC Smart Voicemail
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2">
-                    <div className="text-xs font-bold text-white">1. Tambah / Aktifkan Aturan Call Forwarding</div>
+                  <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2">
+                    <div className="text-xs font-bold text-slate-100">1. Tambah / Aktifkan Aturan Call Forwarding</div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="block text-[10px] text-slate-400 mb-0.5">Ekstensi Asal</label>
                         <select
                           value={cfwExt}
                           onChange={(e) => setCfwExt(e.target.value)}
-                          className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                          className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                         >
                           {extensions.map((e) => (
                             <option key={e.id} value={e.callno}>
@@ -1211,7 +1211,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                           max={60}
                           value={cfwTimeoutSec}
                           onChange={(e) => setCfwTimeoutSec(Number(e.target.value))}
-                          className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                          className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                         />
                       </div>
                       <div>
@@ -1219,7 +1219,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                         <select
                           value={cfwBusyTarget}
                           onChange={(e) => setCfwBusyTarget(e.target.value)}
-                          className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                          className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                         >
                           <option value="Voicemail">UC Smart Voicemail</option>
                           {extensions.map((e) => (
@@ -1234,7 +1234,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                         <select
                           value={cfwTimeoutTarget}
                           onChange={(e) => setCfwTimeoutTarget(e.target.value)}
-                          className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                          className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                         >
                           <option value="Voicemail">UC Smart Voicemail</option>
                           {extensions.map((e) => (
@@ -1260,15 +1260,15 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                         });
                         setNotice(`Call Forwarding Ext ${cfwExt} (Busy → ${cfwBusyTarget}, Timeout → ${cfwTimeoutTarget}) aktif.`);
                       }}
-                      className="w-full rounded-md bg-[#8dc63f] py-1.5 text-xs font-bold text-slate-950 hover:bg-[#7eb534] cursor-pointer"
+                      className="w-full rounded-md bg-sky-600 py-1.5 text-xs font-bold text-white hover:bg-sky-500 cursor-pointer"
                     >
                       Simpan &amp; Aktifkan Call Forwarding
                     </button>
                   </div>
 
-                  <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2">
-                    <div className="text-xs font-bold text-white">2. Uji Pengalihan Saat Ekstensi Sibuk</div>
-                    <p className="text-[11px] text-slate-400">
+                  <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2">
+                    <div className="text-xs font-bold text-slate-100">2. Uji Pengalihan Saat Ekstensi Sibuk</div>
+                    <p className="text-[11px] text-slate-300">
                       Klik tombol di bawah untuk membuat panggilan uji ke Ext {cfwExt}, lalu panggil lagi dari pesawat lain untuk memicu pengalihan otomatis On Busy.
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -1283,7 +1283,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                             setNotice(`Ext ${cfwExt} dibuat sibuk menelepon ${peerPh.subscriberNumber}. Sekarang klik "Uji Panggil ke ${cfwExt}".`);
                           }
                         }}
-                        className="rounded-md border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 cursor-pointer"
+                        className="rounded-md border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         1) Buat Ext {cfwExt} Sibuk
                       </button>
@@ -1312,10 +1312,10 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
               {/* 4. CLASS OF SERVICE (COS) */}
               {featureId === 'cos' && (
                 <>
-                  <div className="text-xs font-bold text-white">
+                  <div className="text-xs font-bold text-slate-100">
                     Simulasi Class of Service (COS) &amp; Emergency Bypass
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2.5">
+                  <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2.5">
                     <div>
                       <label className="block text-[10px] text-slate-400 mb-0.5">Pilih Ekstensi Target</label>
                       <select
@@ -1325,7 +1325,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                           const ext = extensions.find((x) => x.callno === e.target.value);
                           if (ext) setCosTargetLevel(ext.cos);
                         }}
-                        className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                       >
                         {extensions.map((e) => (
                           <option key={e.id} value={e.callno}>
@@ -1345,8 +1345,8 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                               onClick={() => handleSaveCosForExt(lvl)}
                               className={`rounded border px-2 py-1.5 text-[11px] font-semibold cursor-pointer ${
                                 cosTargetLevel === lvl
-                                  ? 'border-[#8dc63f] bg-[#8dc63f] text-slate-950 font-bold'
-                                  : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-500'
+                                  ? 'border-sky-400 bg-sky-600 text-white font-bold'
+                                  : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-500'
                               }`}
                             >
                               {lvl}
@@ -1356,34 +1356,34 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                       </div>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2">
-                    <div className="text-xs font-bold text-white">Uji Penegakan COS (Dial Test)</div>
+                  <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2">
+                    <div className="text-xs font-bold text-slate-100">Uji Penegakan COS (Dial Test)</div>
                     <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
                         onClick={() => handleTestCosDial('2222')}
-                        className="rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-800 cursor-pointer"
+                        className="rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         Panggil Internal (2222)
                       </button>
                       <button
                         type="button"
                         onClick={() => handleTestCosDial('90411554231')}
-                        className="rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-800 cursor-pointer"
+                        className="rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         Panggil Lokal (90411...)
                       </button>
                       <button
                         type="button"
                         onClick={() => handleTestCosDial('9001800555')}
-                        className="rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-800 cursor-pointer"
+                        className="rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         Panggil SLI (9001...)
                       </button>
                       <button
                         type="button"
                         onClick={() => handleTestCosDial('112')}
-                        className="rounded border border-rose-700 bg-rose-950/60 px-2 py-1.5 text-[11px] font-bold text-rose-200 hover:bg-rose-900/60 cursor-pointer"
+                        className="rounded border border-rose-500/70 bg-rose-950/65 px-2 py-1.5 text-[11px] font-bold text-rose-100 hover:bg-rose-900/75 cursor-pointer"
                       >
                         Darurat 112 (Bypass)
                       </button>
@@ -1395,7 +1395,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
               {/* 5. TEAM / EXEC-SEC / MOBILE / UCD */}
               {featureId === 'team-ucd' && (
                 <>
-                  <div className="flex flex-wrap gap-1 rounded-lg border border-slate-800 bg-slate-950 p-1">
+                  <div className="flex flex-wrap gap-1 rounded-lg border border-slate-800 bg-slate-900 p-1">
                     {(
                       [
                         { id: 'team', label: 'Team Parallel' },
@@ -1409,7 +1409,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                         type="button"
                         onClick={() => setAdvTab(t.id)}
                         className={`flex-1 rounded px-2 py-1 text-[11px] font-semibold cursor-pointer ${
-                          advTab === t.id ? 'bg-sky-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+                          advTab === t.id ? 'bg-sky-600 text-white font-bold' : 'text-slate-300 hover:bg-slate-800'
                         }`}
                       >
                         {t.label}
@@ -1418,12 +1418,12 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                   </div>
 
                   {advTab === 'team' && (
-                    <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2.5">
-                      <div className="text-xs font-bold text-white">Team Parallel Ring &amp; Outbound Caller ID Masking</div>
+                    <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2.5">
+                      <div className="text-xs font-bold text-slate-100">Team Parallel Ring &amp; Outbound Caller ID Masking</div>
                       <input
                         value={teamName}
                         onChange={(e) => setTeamName(e.target.value)}
-                        className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
                       />
                       <div className="grid grid-cols-2 gap-2">
                         <div>
@@ -1431,7 +1431,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                           <select
                             value={teamMain}
                             onChange={(e) => setTeamMain(e.target.value)}
-                            className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                            className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                           >
                             {extensions.map((e) => (
                               <option key={e.id} value={e.callno}>
@@ -1445,7 +1445,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                             type="checkbox"
                             checked={teamMask}
                             onChange={(e) => setTeamMask(e.target.checked)}
-                            className="accent-[#8dc63f]"
+                            className="accent-sky-500"
                           />
                           Caller ID Masking
                         </label>
@@ -1463,7 +1463,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                                 )
                               }
                               className={`rounded border px-2 py-0.5 font-mono text-[10.5px] cursor-pointer ${
-                                sel ? 'border-[#8dc63f] bg-[#8dc63f] text-slate-950 font-bold' : 'border-slate-700 bg-slate-900 text-slate-300'
+                                sel ? 'border-sky-400 bg-sky-600 text-white font-bold' : 'border-slate-700 bg-slate-950 text-slate-300'
                               }`}
                             >
                               {e.callno}
@@ -1485,7 +1485,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                             });
                             setNotice(`Team "${teamName}" aktif (Main ${teamMain}).`);
                           }}
-                          className="flex-1 rounded bg-[#8dc63f] py-1.5 text-xs font-bold text-slate-950 cursor-pointer"
+                          className="flex-1 rounded bg-sky-600 py-1.5 text-xs font-bold text-white hover:bg-sky-500 cursor-pointer"
                         >
                           Simpan Team
                         </button>
@@ -1499,7 +1499,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                               setNotice(usePbxStore.getState().lastCallNotice);
                             }
                           }}
-                          className="rounded bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                          className="rounded border border-emerald-500/50 bg-emerald-600/20 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-600/30 cursor-pointer"
                         >
                           Uji Call {teamMain}
                         </button>
@@ -1508,15 +1508,15 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                   )}
 
                   {advTab === 'exec-sec' && (
-                    <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2.5">
-                      <div className="text-xs font-bold text-white">Executive / Secretary Call Screening</div>
+                    <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2.5">
+                      <div className="text-xs font-bold text-slate-100">Executive / Secretary Call Screening</div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <label className="block text-[10px] text-slate-400">Executive Ext</label>
                           <select
                             value={esExec}
                             onChange={(e) => setEsExec(e.target.value)}
-                            className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                            className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                           >
                             {extensions.map((e) => (
                               <option key={e.id} value={e.callno}>
@@ -1530,7 +1530,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                           <select
                             value={esSec}
                             onChange={(e) => setEsSec(e.target.value)}
-                            className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                            className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                           >
                             {extensions
                               .filter((e) => e.callno !== esExec)
@@ -1554,7 +1554,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                             });
                             setNotice(`Screening aktif: Panggilan ke ${esExec} dialihkan ke Sekretaris ${esSec}.`);
                           }}
-                          className="flex-1 rounded bg-[#8dc63f] py-1.5 text-xs font-bold text-slate-950 cursor-pointer"
+                          className="flex-1 rounded bg-sky-600 py-1.5 text-xs font-bold text-white hover:bg-sky-500 cursor-pointer"
                         >
                           Aktifkan Screening
                         </button>
@@ -1570,7 +1570,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                               setNotice(usePbxStore.getState().lastCallNotice);
                             }
                           }}
-                          className="rounded bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                          className="rounded border border-emerald-500/50 bg-emerald-600/20 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-600/30 cursor-pointer"
                         >
                           Uji Call {esExec}
                         </button>
@@ -1579,13 +1579,13 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                   )}
 
                   {advTab === 'mobile' && (
-                    <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2.5">
-                      <div className="text-xs font-bold text-white">Mobile Integration (One Number Service)</div>
+                    <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2.5">
+                      <div className="text-xs font-bold text-slate-100">Mobile Integration (One Number Service)</div>
                       <div className="grid grid-cols-2 gap-2">
                         <select
                           value={mobExt}
                           onChange={(e) => setMobExt(e.target.value)}
-                          className="rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                          className="rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                         >
                           {extensions.map((e) => (
                             <option key={e.id} value={e.callno}>
@@ -1596,7 +1596,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                         <input
                           value={mobNumber}
                           onChange={(e) => setMobNumber(e.target.value)}
-                          className="rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                          className="rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
                         />
                       </div>
                       <div className="flex flex-wrap gap-2">
@@ -1613,7 +1613,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                             });
                             setNotice(`One Number: Ext ${mobExt} ↔ ${mobNumber} aktif.`);
                           }}
-                          className="rounded bg-[#8dc63f] px-3 py-1.5 text-xs font-bold text-slate-950 cursor-pointer"
+                          className="rounded bg-sky-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-500 cursor-pointer"
                         >
                           Bind Mobile
                         </button>
@@ -1627,7 +1627,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                               setNotice(usePbxStore.getState().lastCallNotice);
                             }
                           }}
-                          className="rounded bg-sky-600 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                          className="rounded border border-sky-500/60 bg-sky-950/50 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-900/60 cursor-pointer"
                         >
                           Uji Dering Paralel
                         </button>
@@ -1638,7 +1638,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                             mobileOriginateCall(mobNumber.trim(), '2222');
                             setNotice(usePbxStore.getState().lastCallNotice);
                           }}
-                          className="rounded bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                          className="rounded border border-emerald-500/50 bg-emerald-600/20 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-600/30 cursor-pointer"
                         >
                           Call dari HP → 2222
                         </button>
@@ -1647,12 +1647,12 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                   )}
 
                   {advTab === 'ucd' && (
-                    <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2.5">
-                      <div className="text-xs font-bold text-white">UCD Queue &amp; Round-Robin Agent</div>
+                    <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2.5">
+                      <div className="text-xs font-bold text-slate-100">UCD Queue &amp; Round-Robin Agent</div>
                       {ucdQueues.map((q) => (
-                        <div key={q.id} className="space-y-2 rounded border border-slate-800 bg-slate-900 p-2.5">
+                        <div key={q.id} className="space-y-2 rounded border border-slate-800 bg-slate-950 p-2.5">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="font-bold text-white">
+                            <span className="font-bold text-slate-100">
                               [{q.number}] {q.name}
                             </span>
                             <button
@@ -1665,7 +1665,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                                   setNotice(usePbxStore.getState().lastCallNotice);
                                 }
                               }}
-                              className="rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                              className="rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500 cursor-pointer"
                             >
                               Uji Call {q.number}
                             </button>
@@ -1674,14 +1674,14 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                             {q.agents.map((ag) => (
                               <div
                                 key={ag.ext}
-                                className="flex items-center justify-between rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs"
+                                className="flex items-center justify-between rounded border border-slate-800 bg-slate-900 px-2 py-1 text-xs"
                               >
-                                <span className="font-mono text-white">Agen {ag.ext}</span>
+                                <span className="font-mono text-slate-200">Agen {ag.ext}</span>
                                 <button
                                   type="button"
                                   onClick={() => toggleUcdAgentLogin(q.id, ag.ext)}
                                   className={`rounded px-2 py-0.5 text-[10px] font-bold cursor-pointer ${
-                                    ag.loggedIn ? 'bg-emerald-700 text-white' : 'bg-rose-800 text-rose-100'
+                                    ag.loggedIn ? 'bg-emerald-600 text-white' : 'bg-rose-800 text-rose-100'
                                   }`}
                                 >
                                   {ag.loggedIn ? 'LOGGED IN' : 'LOGGED OUT'}
@@ -1699,16 +1699,16 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
               {/* 6. BACKUP & MULTI-NODE SYNC */}
               {featureId === 'backup-sync' && (
                 <>
-                  <div className="text-xs font-bold text-white">
+                  <div className="text-xs font-bold text-slate-100">
                     Simulasi Data Backup SDHC &amp; Multi-Node Sync (SOP Hal. 34–35)
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2">
-                    <div className="text-xs font-bold text-white">1. Backup Data Konfigurasi ke Kartu SDHC</div>
+                  <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2">
+                    <div className="text-xs font-bold text-slate-100">1. Backup Data Konfigurasi ke Kartu SDHC</div>
                     <div className="flex gap-1.5">
                       <input
                         value={backupLabel}
                         onChange={(e) => setBackupLabel(e.target.value)}
-                        className="flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
+                        className="flex-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
                       />
                       <button
                         type="button"
@@ -1717,7 +1717,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                           const res = runDataBackup(backupLabel.trim() || 'Backup Manual SOP');
                           setNotice(res.msg);
                         }}
-                        className="flex items-center gap-1 rounded-md bg-[#8dc63f] px-3 py-1.5 text-xs font-bold text-slate-950 cursor-pointer"
+                        className="flex items-center gap-1 rounded-md bg-sky-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-500 cursor-pointer"
                       >
                         <DatabaseBackup className="h-3.5 w-3.5" /> Backup Now
                       </button>
@@ -1727,9 +1727,9 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3 space-y-2">
+                  <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-white">2. Multi-Node Networking Sync (EX ↔ DC ↔ CAB)</span>
+                      <span className="text-xs font-bold text-slate-100">2. Multi-Node Networking Sync (EX ↔ DC ↔ CAB)</span>
                       <span
                         className={`font-mono text-[10px] font-bold ${
                           multiNodeSyncStatus === 'Data in sync' ? 'text-emerald-400' : 'text-amber-300'
@@ -1746,7 +1746,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                           const res = forceMultiNodeSync();
                           setNotice(res.msg);
                         }}
-                        className="flex items-center gap-1 rounded-md bg-sky-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-500 cursor-pointer"
+                        className="flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 cursor-pointer"
                       >
                         <Network className="h-3.5 w-3.5" /> Sync 3 Node PABX
                       </button>
@@ -1757,7 +1757,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                           const res = runIcmpPing('172.24.8.1');
                           setNotice(res.reachable ? 'Ping 172.24.8.1 SUKSES (0% loss).' : 'Ping 172.24.8.1 GAGAL.');
                         }}
-                        className="rounded-md border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 cursor-pointer"
+                        className="rounded-md border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         ICMP Ping 172.24.8.1
                       </button>
@@ -1768,7 +1768,7 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
             </div>
 
             {(notice || lastCallNotice) && (
-              <div className="border-t border-slate-800 bg-slate-950 px-4 py-2 text-[11px] font-medium text-sky-300">
+              <div className="border-t border-slate-800 bg-slate-900 px-4 py-2 text-[11px] font-medium text-sky-300">
                 {notice || lastCallNotice}
               </div>
             )}
@@ -1872,15 +1872,15 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
             {/* Call Forwarding & Voicemail Right Stage */}
             {featureId === 'call-forward' && (
               <div className="space-y-3">
-                <div className="rounded-lg border border-slate-800 bg-slate-950 p-4 space-y-2.5">
-                  <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <Forward className="h-4 w-4 text-[#8dc63f]" />
+                <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-2.5">
+                  <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                    <Forward className="h-4 w-4 text-sky-400" />
                     Aturan Call Forwarding Aktif
                   </div>
                   {callForwardings.map((r) => (
                     <div
                       key={r.id}
-                      className="flex items-center justify-between rounded border border-slate-800 bg-slate-900 px-3 py-2 text-xs"
+                      className="flex items-center justify-between rounded border border-slate-800 bg-slate-950 px-3 py-2 text-xs"
                     >
                       <div className="font-mono text-slate-200">
                         Ext {r.extension} · Busy → {r.onBusyTarget} · Timeout ({r.timeoutSec}s) → {r.onTimeoutTarget}
@@ -1888,19 +1888,19 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                       <button
                         type="button"
                         onClick={() => deleteCallForwarding(r.id)}
-                        className="rounded bg-rose-900/70 px-2 py-0.5 text-[10px] text-rose-100 cursor-pointer"
+                        className="rounded bg-rose-900/75 px-2 py-0.5 text-[10px] text-rose-100 cursor-pointer"
                       >
                         Hapus
                       </button>
                     </div>
                   ))}
                 </div>
-                <div className="rounded-lg border border-slate-800 bg-slate-950 p-4 space-y-2">
-                  <div className="text-xs font-bold text-white">
+                <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-2">
+                  <div className="text-xs font-bold text-slate-100">
                     Kotak Masuk UC Smart Voicemail ({ucSmart.messages.length} pesan)
                   </div>
                   {ucSmart.messages.slice(0, 5).map((vm) => (
-                    <div key={vm.id} className="rounded border border-slate-800 bg-slate-900 p-2.5 text-xs">
+                    <div key={vm.id} className="rounded border border-slate-800 bg-slate-950 p-2.5 text-xs">
                       <div className="flex justify-between font-mono text-[11px] text-sky-300">
                         <span>Untuk Ext {vm.forExt} ← Dari {vm.fromNumber}</span>
                         <span>{vm.timestamp}</span>
@@ -1914,9 +1914,9 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
 
             {/* COS Right Stage */}
             {featureId === 'cos' && (
-              <div className="rounded-lg border border-slate-800 bg-slate-950 p-4 space-y-3">
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                  <div className="text-xs font-bold text-white">Matriks Izin Class of Service (COS) &amp; Darurat</div>
+                  <div className="text-xs font-bold text-slate-100">Matriks Izin Class of Service (COS) &amp; Darurat</div>
                   <span className="font-mono text-[11px] text-emerald-400">
                     Bypass Darurat: {cosSystem.emergencyNumbers.join(', ')}
                   </span>
@@ -1927,13 +1927,13 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                       key={e.id}
                       className={`flex items-center justify-between rounded border px-3 py-2 text-xs ${
                         e.callno === cosExtCallno
-                          ? 'border-sky-500 bg-sky-950/40'
-                          : 'border-slate-800 bg-slate-900/70'
+                          ? 'border-sky-500/60 bg-sky-950/30'
+                          : 'border-slate-800 bg-slate-950'
                       }`}
                     >
                       <div>
-                        <span className="font-mono font-bold text-white">{e.callno}</span>{' '}
-                        <span className="text-slate-300">{e.displayName}</span>
+                        <span className="font-mono font-bold text-slate-100">{e.callno}</span>{' '}
+                        <span className="text-slate-400">{e.displayName}</span>
                       </div>
                       <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-amber-300">
                         {e.cos}
@@ -1947,23 +1947,23 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
             {/* Team / Exec / Mobile / UCD Right Stage */}
             {featureId === 'team-ucd' && (
               <div className="space-y-3">
-                <div className="rounded-lg border border-slate-800 bg-slate-950 p-4 space-y-2.5">
-                  <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-2.5">
+                  <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
                     <Users className="h-4 w-4 text-sky-400" />
                     Status Layanan Lanjutan Aktif
                   </div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs">
-                    <div className="rounded border border-slate-800 bg-slate-900 p-2.5">
-                      <div className="font-bold text-slate-200 mb-1">Teams ({teams.length})</div>
+                    <div className="rounded border border-slate-800 bg-slate-950 p-2.5">
+                      <div className="font-bold text-slate-100 mb-1">Teams ({teams.length})</div>
                       {teams.map((t) => (
                         <div key={t.id} className="font-mono text-[11px] text-slate-300">
                           {t.name} (Main {t.mainStation}): {t.members.join(', ')}
                         </div>
                       ))}
                     </div>
-                    <div className="rounded border border-slate-800 bg-slate-900 p-2.5">
-                      <div className="font-bold text-slate-200 mb-1 flex items-center gap-1">
-                        <UserCheck className="h-3.5 w-3.5 text-emerald-400" /> Exec/Secretary ({execSecRules.length})
+                    <div className="rounded border border-slate-800 bg-slate-950 p-2.5">
+                      <div className="font-bold text-slate-100 mb-1 flex items-center gap-1">
+                        <UserCheck className="h-3.5 w-3.5 text-sky-400" /> Exec/Secretary ({execSecRules.length})
                       </div>
                       {execSecRules.map((r) => (
                         <div key={r.id} className="font-mono text-[11px] text-slate-300">
@@ -1975,23 +1975,23 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                 </div>
 
                 {/* Live Mobile & Active Calls Stage */}
-                <div className="rounded-lg border border-slate-800 bg-slate-950 p-4 space-y-2.5">
-                  <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-2.5">
+                  <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
                     <Smartphone className="h-4 w-4 text-emerald-400" />
                     Panggilan Aktif &amp; Mobile One-Number ({mobileRules.length} binding)
                   </div>
                   {activeCalls.length === 0 ? (
-                    <div className="rounded border border-slate-800 bg-slate-900 p-3 text-xs text-slate-400">
+                    <div className="rounded border border-slate-800 bg-slate-950 p-3 text-xs text-slate-400">
                       Belum ada panggilan aktif. Klik tombol Uji pada panel kiri untuk melihat rute dering Team, Screening, Mobile, atau UCD secara real-time.
                     </div>
                   ) : (
                     activeCalls.map((c) => (
                       <div
                         key={c.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded border border-emerald-600/60 bg-emerald-950/30 p-2.5 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded border border-emerald-500/40 bg-emerald-950/25 p-2.5 text-xs"
                       >
                         <div>
-                          <div className="font-mono font-bold text-white">
+                          <div className="font-mono font-bold text-slate-100">
                             {c.callerNumber} → {c.calleeNumber} ({c.status.toUpperCase()})
                           </div>
                           <div className="text-[11px] text-slate-300">
@@ -2029,23 +2029,23 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
             {/* Backup & Multi-Node Sync Right Stage */}
             {featureId === 'backup-sync' && (
               <div className="space-y-3">
-                <div className="rounded-lg border border-slate-800 bg-slate-950 p-4 space-y-2.5">
-                  <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <HardDriveDownload className="h-4 w-4 text-[#8dc63f]" />
+                <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-2.5">
+                  <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                    <HardDriveDownload className="h-4 w-4 text-sky-400" />
                     Riwayat Snapshot SDHC Backup ({backupSnapshots.length})
                   </div>
                   {backupSnapshots.length === 0 ? (
-                    <div className="rounded border border-slate-800 bg-slate-900 p-3 text-xs text-slate-400">
+                    <div className="rounded border border-slate-800 bg-slate-950 p-3 text-xs text-slate-400">
                       Belum ada snapshot pada sesi ini. Klik &quot;Backup Now&quot; di kiri untuk membuat snapshot SDHC.
                     </div>
                   ) : (
                     backupSnapshots.map((snap) => (
                       <div
                         key={snap.id}
-                        className="flex items-center justify-between rounded border border-slate-800 bg-slate-900 px-3 py-2 text-xs"
+                        className="flex items-center justify-between rounded border border-slate-800 bg-slate-950 px-3 py-2 text-xs"
                       >
                         <div>
-                          <div className="font-bold text-white">{snap.label}</div>
+                          <div className="font-bold text-slate-100">{snap.label}</div>
                           <div className="font-mono text-[10.5px] text-slate-400">{snap.timestamp}</div>
                         </div>
                         <button
@@ -2063,30 +2063,30 @@ export const SopFeaturesSimulation: React.FC<SopFeaturesSimulationProps> = ({
                   )}
                 </div>
 
-                <div className="rounded-lg border border-slate-800 bg-slate-950 p-4 space-y-2">
+                <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <Globe className="h-4 w-4 text-sky-400" />
+                    <span className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                      <Globe className="h-4 w-4 text-emerald-400" />
                       Status Sinkronisasi 3 Node &amp; ICMP Diagnostic
                     </span>
                     <span className="font-mono text-[11px] text-emerald-400">{multiNodeSyncStatus}</span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
-                    <div className="rounded border border-slate-800 bg-slate-900 p-2 text-center">
-                      <div className="font-bold text-white">PABX-EX</div>
+                    <div className="rounded border border-slate-800 bg-slate-950 p-2 text-center">
+                      <div className="font-bold text-slate-100">PABX-EX</div>
                       <div className="text-slate-400">172.16.20.11</div>
                     </div>
-                    <div className="rounded border border-emerald-600/60 bg-emerald-950/30 p-2 text-center">
+                    <div className="rounded border border-emerald-500/40 bg-emerald-950/30 p-2 text-center">
                       <div className="font-bold text-emerald-300">PABX-DC</div>
                       <div className="text-slate-300">172.16.10.10</div>
                     </div>
-                    <div className="rounded border border-slate-800 bg-slate-900 p-2 text-center">
-                      <div className="font-bold text-white">PABX-CAB</div>
+                    <div className="rounded border border-slate-800 bg-slate-950 p-2 text-center">
+                      <div className="font-bold text-slate-100">PABX-CAB</div>
                       <div className="text-slate-400">172.16.20.12</div>
                     </div>
                   </div>
                   {latestPing && (
-                    <pre className="mt-2 overflow-x-auto rounded border border-slate-800 bg-black p-2.5 font-mono text-[10.5px] text-emerald-300">
+                    <pre className="mt-2 overflow-x-auto rounded border border-slate-800 bg-slate-950 p-2.5 font-mono text-[10.5px] text-emerald-300">
                       {latestPing.lines.join('\n')}
                     </pre>
                   )}
@@ -2119,7 +2119,7 @@ const SimStepCard: React.FC<SimStepCardProps> = ({
   actionLabel,
   onAction,
 }) => (
-  <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-3">
+  <div className="rounded-lg border border-slate-800 bg-slate-900 p-3">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="flex items-start gap-2 min-w-0 flex-1">
         {done ? (
@@ -2129,23 +2129,23 @@ const SimStepCard: React.FC<SimStepCardProps> = ({
         )}
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-white">
+            <span className="text-xs font-bold text-slate-100">
               {step}. {title}
             </span>
             <span className={`font-mono text-[10px] font-semibold ${done ? 'text-emerald-400' : 'text-amber-300'}`}>
               {badge}
             </span>
           </div>
-          <p className="text-[11px] leading-relaxed text-slate-400">{desc}</p>
+          <p className="text-[11px] leading-relaxed text-slate-300">{desc}</p>
         </div>
       </div>
       <button
         type="button"
         onClick={onAction}
-        className={`shrink-0 rounded-md px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
+        className={`shrink-0 rounded-md px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap cursor-pointer ${
           done
             ? 'border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-            : 'bg-[#8dc63f] text-slate-950 hover:bg-[#7eb534]'
+            : 'bg-sky-600 text-white hover:bg-sky-500'
         }`}
       >
         {actionLabel}
@@ -2155,8 +2155,8 @@ const SimStepCard: React.FC<SimStepCardProps> = ({
 );
 
 const TraceBox: React.FC<{ trace: TrunkTestTrace | null }> = ({ trace }) => (
-  <div className="rounded-lg border border-slate-800 bg-slate-950 p-3.5 space-y-2">
-    <div className="flex items-center justify-between text-xs font-bold text-white">
+  <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3.5 space-y-2">
+    <div className="flex items-center justify-between text-xs font-bold text-slate-100">
       <span className="flex items-center gap-1.5">
         {trace?.outcome === 'Rejected (Blacklist)' ? (
           <ShieldAlert className="h-4 w-4 text-rose-400" />
@@ -2181,11 +2181,11 @@ const TraceBox: React.FC<{ trace: TrunkTestTrace | null }> = ({ trace }) => (
       </div>
     ) : (
       <div className="space-y-1 font-mono text-[11px] text-slate-300">
-        <div className="text-sky-300">
+        <div className="text-slate-100">
           [{trace.timestamp}] {trace.source} · Caller {trace.callerNumber} → Dial {trace.dialedNumber}
         </div>
         {trace.steps.map((st, idx) => (
-          <div key={idx} className="text-slate-300">
+          <div key={idx} className="text-slate-400">
             • {st}
           </div>
         ))}

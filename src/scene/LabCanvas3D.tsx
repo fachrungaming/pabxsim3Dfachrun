@@ -315,6 +315,7 @@ export const LabCanvas3D: React.FC = () => {
       zoneLights,
       switchLedMats,
       pabxRackDoorPivot,
+      floorLanOutlets,
     } = buildLabRoomEnvironment(scene, maxAniso);
     let pabxRackOpen = false;
     const syncRackDoorLabels = () => {
@@ -428,6 +429,8 @@ export const LabCanvas3D: React.FC = () => {
       }
       cableCurves.clear();
 
+      const activeOutletCableByDev = new Map<string, string>();
+
       cables.forEach((c, idx) => {
         const pA = portWorldPositions.get(c.fromPortId);
         const pB = portWorldPositions.get(c.toPortId);
@@ -451,6 +454,9 @@ export const LabCanvas3D: React.FC = () => {
         const isPabxToMdf =
           (devA.startsWith('pabx-') && devB === 'mdf-lama') ||
           (devB.startsWith('pabx-') && devA === 'mdf-lama');
+        const isMdfToPhone =
+          (devA === 'mdf-lama' && floorLanOutlets.has(devB)) ||
+          (devB === 'mdf-lama' && floorLanOutlets.has(devA));
 
         if (isPabxToSwitch) {
           const fromIsServer = devA.startsWith('pabx-');
@@ -500,21 +506,70 @@ export const LabCanvas3D: React.FC = () => {
             mdfPt,
           ];
           pts = fromIsPabx ? ordered : ordered.reverse();
+        } else if (isMdfToPhone) {
+          const fromIsMdf = devA === 'mdf-lama';
+          const mdfPt = (fromIsMdf ? pA : pB).clone();
+          const epPt = (fromIsMdf ? pB : pA).clone();
+          const epDevId = fromIsMdf ? devB : devA;
+          const outlet = floorLanOutlets.get(epDevId)!;
+          activeOutletCableByDev.set(epDevId, c.color);
+          const floorY = 0.06 + (idx % 4) * 0.018;
+          const ordered = [
+            mdfPt,
+            new THREE.Vector3(mdfPt.x, 0.14, -3.85),
+            new THREE.Vector3(outlet.rearEntryWorld.x, floorY, -2.1),
+            new THREE.Vector3(outlet.rearEntryWorld.x, 0.024, outlet.rearEntryWorld.z - 0.06),
+            outlet.rearEntryWorld.clone(),
+            outlet.frontPlugWorld.clone(),
+            new THREE.Vector3(outlet.frontPlugWorld.x, 0.11, outlet.frontPlugWorld.z + 0.08),
+            new THREE.Vector3(outlet.frontPlugWorld.x, 0.12, epPt.z - 0.21),
+            new THREE.Vector3(epPt.x, 0.86, epPt.z - 0.38),
+            new THREE.Vector3(epPt.x, 1.02, epPt.z - 0.2),
+            epPt,
+          ];
+          pts = fromIsMdf ? ordered : ordered.reverse();
         } else if (devA.startsWith('sw-') || devB.startsWith('sw-')) {
           const fromIsSw = devA.startsWith('sw-');
           const swPt = (fromIsSw ? pA : pB).clone();
           const epPt = (fromIsSw ? pB : pA).clone();
+          const epDevId = fromIsSw ? devB : devA;
+          const outlet = floorLanOutlets.get(epDevId);
           const ductX = epPt.x < -1.4 ? -2.44 : -0.36;
           const floorY = 0.06 + (idx % 4) * 0.018;
-          const ordered = [
-            swPt,
-            new THREE.Vector3(ductX, swPt.y - 0.03, -2.84),
-            new THREE.Vector3(ductX, floorY, -2.84),
-            new THREE.Vector3(epPt.x + laneX, floorY, -2.1),
-            new THREE.Vector3(epPt.x + laneX, floorY, epPt.z - 0.25),
-            epPt,
-          ];
-          pts = fromIsSw ? ordered : ordered.reverse();
+
+          if (outlet) {
+            activeOutletCableByDev.set(epDevId, c.color);
+            const ordered: THREE.Vector3[] = [
+              swPt,
+              new THREE.Vector3(ductX, swPt.y - 0.03, -2.84),
+              new THREE.Vector3(ductX, floorY, -2.84),
+              new THREE.Vector3(outlet.rearEntryWorld.x + laneX * 0.35, floorY, -2.1),
+            ];
+            if (epPt.z > 6.0) {
+              ordered.push(new THREE.Vector3(outlet.rearEntryWorld.x + laneX * 0.35, floorY, 5.8));
+            }
+            ordered.push(
+              new THREE.Vector3(outlet.rearEntryWorld.x, 0.024, outlet.rearEntryWorld.z - 0.06),
+              outlet.rearEntryWorld.clone(),
+              outlet.frontPlugWorld.clone(),
+              new THREE.Vector3(outlet.frontPlugWorld.x, 0.11, outlet.frontPlugWorld.z + 0.08),
+              new THREE.Vector3(outlet.frontPlugWorld.x, 0.12, epPt.z - 0.21),
+              new THREE.Vector3(epPt.x, 0.86, epPt.z - 0.38),
+              new THREE.Vector3(epPt.x, 1.02, epPt.z - 0.2),
+              epPt
+            );
+            pts = fromIsSw ? ordered : ordered.reverse();
+          } else {
+            const ordered = [
+              swPt,
+              new THREE.Vector3(ductX, swPt.y - 0.03, -2.84),
+              new THREE.Vector3(ductX, floorY, -2.84),
+              new THREE.Vector3(epPt.x + laneX, floorY, -2.1),
+              new THREE.Vector3(epPt.x + laneX, floorY, epPt.z - 0.25),
+              epPt,
+            ];
+            pts = fromIsSw ? ordered : ordered.reverse();
+          }
         } else {
           const mid1 = pA.clone().lerp(pB, 0.3);
           const mid2 = pA.clone().lerp(pB, 0.7);
@@ -532,7 +587,7 @@ export const LabCanvas3D: React.FC = () => {
         const curve = new THREE.CatmullRomCurve3(pts);
         cableCurves.set(c.id, curve);
 
-        const tubeGeo = new THREE.TubeGeometry(curve, 44, c.type === 'rj11' ? 0.02 : 0.025, 6, false);
+        const tubeGeo = new THREE.TubeGeometry(curve, 52, c.type === 'rj11' ? 0.02 : 0.025, 6, false);
         const hex = CABLE_COLOR_HEX[c.color] || '#38bdf8';
         const tubeMat = new THREE.MeshStandardMaterial({
           color: hex,
@@ -541,6 +596,19 @@ export const LabCanvas3D: React.FC = () => {
         });
         const mesh = new THREE.Mesh(tubeGeo, tubeMat);
         cablesGroup.add(mesh);
+      });
+
+      // Sync pop-up floor LAN outlets underneath every PABX telephone unit
+      floorLanOutlets.forEach((outlet, devId) => {
+        const activeColor = activeOutletCableByDev.get(devId);
+        const isActive = !!activeColor;
+        outlet.active = isActive;
+        outlet.popPivot.rotation.x = isActive ? -0.92 : 0;
+        outlet.socketHousing.visible = isActive;
+        outlet.plugMesh.visible = isActive;
+        if (activeColor) {
+          outlet.plugMat.color.set(CABLE_COLOR_HEX[activeColor] || '#38bdf8');
+        }
       });
     };
 
@@ -1926,6 +1994,15 @@ export const LabCanvas3D: React.FC = () => {
       }
       prevPoolCount = poolIdx;
 
+      floorLanOutlets.forEach((outlet, devId) => {
+        const linkUp =
+          outlet.active &&
+          !!state.power['PHONE-ALL'] &&
+          (devId === 'phone-analog' || !!state.power['SW-ALL']);
+        outlet.linkLedMat.emissive.setHex(linkUp ? 0x22c55e : 0x000000);
+        outlet.linkLedMat.emissiveIntensity = linkUp ? 1.4 : 0;
+      });
+
       const targetDoorRot = pabxRackOpen ? -1.72 : 0;
       if (Math.abs(targetDoorRot - pabxRackDoorPivot.rotation.y) > 0.002) {
         pabxRackDoorPivot.rotation.y = THREE.MathUtils.damp(
@@ -2088,7 +2165,7 @@ export const LabCanvas3D: React.FC = () => {
   if (webglError) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-[#0B1120] p-6 text-center text-slate-300">
-        <div className="max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6">
+        <div className="max-w-md rounded-xl border border-slate-700 bg-slate-900 p-6">
           <p className="text-base font-semibold text-white">3D WebGL Fallback</p>
           <p className="mt-2 text-sm text-slate-400">{webglError}</p>
         </div>
@@ -2103,7 +2180,7 @@ export const LabCanvas3D: React.FC = () => {
 
       {/* VR 360° Indicator */}
       {vrMode && (
-        <div className="pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-md border border-sky-500/40 bg-[#0F172A]/95 px-3 py-1 text-xs font-medium text-sky-300">
+        <div className="pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-md border border-sky-500/40 bg-slate-900/95 px-3 py-1 text-xs font-medium text-sky-300">
           Mode VR / 360° Aktif — Seret mouse/sentuh untuk melihat sekeliling ruangan lab
         </div>
       )}
@@ -2117,8 +2194,8 @@ export const LabCanvas3D: React.FC = () => {
 
       {/* Quick Handset Lift/Lower & Call Status Action for Selected or Active OpenStage 15 T Phone */}
       {hudPhone && (
-        <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-slate-700 bg-slate-900/95 px-3 py-1.5 shadow-lg">
-          <span className="font-mono text-xs font-semibold text-slate-200">
+        <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-slate-700/90 bg-slate-900/95 px-3 py-1.5 shadow-lg">
+          <span className="font-mono text-xs font-semibold text-sky-300">
             {hudPhone.subscriberNumber.trim() ? `Ext ${hudPhone.subscriberNumber}` : hudPhone.name}
           </span>
           {hudIncomingCaller && (
@@ -2154,7 +2231,7 @@ export const LabCanvas3D: React.FC = () => {
               className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
                 hudPhone.offHook
                   ? 'bg-rose-600 text-white hover:bg-rose-500'
-                  : 'bg-emerald-600 text-white hover:bg-emerald-500'
+                  : 'bg-sky-600 text-white hover:bg-sky-500'
               }`}
             >
               {hudPhone.offHook ? 'Tutup Gagang (On-Hook)' : 'Angkat Gagang (Off-Hook)'}
@@ -2185,12 +2262,12 @@ export const LabCanvas3D: React.FC = () => {
                 lbl.ringing
                   ? 'border-amber-400 bg-amber-950/95 text-amber-200'
                   : lbl.connectedPeer
-                  ? 'border-emerald-400 bg-emerald-950/95 text-emerald-100'
+                  ? 'border-emerald-400 bg-emerald-950/95 text-emerald-200'
                   : lbl.selected
-                  ? 'border-sky-400 bg-sky-950/95 text-sky-100'
+                  ? 'border-sky-400 bg-slate-900/95 text-sky-200'
                   : lbl.powered
-                  ? 'border-slate-700 bg-slate-900/90 text-slate-200 hover:border-sky-500'
-                  : 'border-rose-900/70 bg-slate-950/90 text-slate-500'
+                  ? 'border-slate-700 bg-slate-900/90 text-slate-200 hover:border-sky-400'
+                  : 'border-slate-800 bg-slate-950/90 text-slate-500'
               }`}
             >
               <span>{lbl.shortName}</span>
