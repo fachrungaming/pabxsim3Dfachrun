@@ -1,66 +1,25 @@
-import React from 'react';
-import { ArrowLeft, ArrowRight, Compass, Cpu, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Compass,
+  Cpu,
+  Pause,
+  Play,
+  RotateCcw,
+  X,
+} from 'lucide-react';
+import { TOUR_STEPS } from '../../data/tourCatalog';
 import { UI_TEXT } from '../../data/i18n';
 import { usePbxStore } from '../../store/usePbxStore';
-import type { CameraPresetId, RightPanelTab } from '../../types/pbx';
 
-interface TourStepDef {
-  titleId: string;
-  titleEn: string;
-  bodyId: string;
-  bodyEn: string;
-  camera: CameraPresetId;
-  tab?: RightPanelTab;
-}
+type TourPace = 'slow' | 'normal' | 'fast';
 
-const TOUR_STEPS: TourStepDef[] = [
-  {
-    titleId: '1. Ruang Laboratorium 3D Unify X8',
-    titleEn: '1. Unify X8 3D Virtual Lab',
-    bodyId: 'Klik perangkat apa saja di ruang 3D (3 PABX X8, 3 Switch, MDF, 3 PC Workstation, 6 Pesawat Aktif & 6 Pesawat Slot Baru) untuk memilihnya. Putar kamera dengan seret mouse, zoom dengan scroll, atau ganti preset kamera di dock bawah.',
-    bodyEn: 'Click any hardware in the 3D room (3 PABX X8 racks, 3 Switches, MDF, 3 Workstations, 6 active + 6 new slot phones) to inspect it. Orbit with mouse drag, zoom with scroll, or switch camera presets in the bottom dock.',
-    camera: 'isometric',
-  },
-  {
-    titleId: '2. Sakelar Daya & Pengkabelan Fisik',
-    titleEn: '2. Power Controls & Physical Cabling',
-    bodyId: 'Gunakan sakelar daya di bilah atas untuk mematikan/menyalakan tiap grup perangkat, dan buka drawer Kabel di bawah untuk memasang/mencabut kabel UTP & tembaga MDF atau klik Auto-Wire.',
-    bodyEn: 'Use the top bar power switches to toggle each device group, and open the bottom Cable drawer to manually patch UTP & MDF copper links or click Auto-Wire.',
-    camera: 'pabx-rack',
-  },
-  {
-    titleId: '3. Simulator WBM — OpenScape Business Assistant',
-    titleEn: '3. WBM Simulator — OpenScape Business Assistant',
-    bodyId: 'Di Tab WBM (https://172.16.10.10), login dengan akun Expert (@fachrunhdyt / fachrunhdyt) untuk mengelola RBAC, Ekstensi, Key Programming, Call Group, Pickup, Blacklist, dan Voice Gateway SIP Trunk.',
-    bodyEn: 'In the WBM tab (https://172.16.10.10), sign in as Expert (@fachrunhdyt / fachrunhdyt) to configure RBAC, Extensions, Key Programming, Call/Pickup Groups, Blacklist, and SIP Trunk Voice Gateway.',
-    camera: 'pc-maintenance',
-    tab: 'wbm',
-  },
-  {
-    titleId: '4. Emulator IP Phone CP 200/205 & Menu Admin 1+0+3',
-    titleEn: '4. IP Phone CP 200/205 Emulator & 1+0+3 Admin Menu',
-    bodyId: 'Di Tab IP Phone & Analog, tekan kombinasi 1+0+3 lalu password fachrunhdyt untuk mengatur IP statis 172.16.40.XX dan Gateway Server 172.16.10.10, lalu lakukan panggilan dengan nada Web Audio realistis.',
-    bodyEn: 'In the IP Phone & Analog tab, trigger the 1+0+3 combo with password fachrunhdyt to set static IP 172.16.40.XX and Server Gateway 172.16.10.10, then place calls with procedural Web Audio tones.',
-    camera: 'ip-phone',
-    tab: 'phone',
-  },
-  {
-    titleId: '5. Attendant Console & Web Billing System',
-    titleEn: '5. Attendant Console & Web Billing System',
-    bodyId: 'Operasikan panggilan di PC Operator (Hold/Consultation, Transfer, Recall, dan BLF live) lalu audit CDR dan ekspor Personal Summary Report (.xlsx / .csv) di PC Billing.',
-    bodyEn: 'Operate calls on PC Operator (Hold/Consultation, Transfer, Recall, live BLF), then audit CDRs and export the Personal Summary Report (.xlsx / .csv) on PC Billing.',
-    camera: 'pc-operator',
-    tab: 'attendant',
-  },
-  {
-    titleId: '6. 10 Modul Praktikum & Auto-Grader',
-    titleEn: '6. 10 Lab Modules & Auto-Grader',
-    bodyId: 'Buka Tab Modul & Grader untuk menjalankan praktikum terstruktur Modul 01–10, memeriksa jawaban secara otomatis, dan mencetak Laporan Praktikum di tombol Laporan.',
-    bodyEn: 'Open Modules & Grader to complete Modules 01–10 with automated rubric grading, and generate a printable Lab Report from the top Report button.',
-    camera: 'room-overview',
-    tab: 'modules',
-  },
-];
+const PACE_MS: Record<TourPace, number> = {
+  slow: 18000,
+  normal: 14000,
+  fast: 9000,
+};
 
 export const WelcomeTourModal: React.FC = () => {
   const language = usePbxStore((s) => s.language);
@@ -72,18 +31,50 @@ export const WelcomeTourModal: React.FC = () => {
   const startTour = usePbxStore((s) => s.startTour);
   const nextTourStep = usePbxStore((s) => s.nextTourStep);
   const prevTourStep = usePbxStore((s) => s.prevTourStep);
+  const setTourStep = usePbxStore((s) => s.setTourStep);
   const endTour = usePbxStore((s) => s.endTour);
-  const setCameraPreset = usePbxStore((s) => s.setCameraPreset);
-  const setActiveTab = usePbxStore((s) => s.setActiveTab);
+
+  const [paused, setPaused] = useState(false);
+  const [pace, setPace] = useState<TourPace>('normal');
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const elapsedRef = useRef(0);
 
   const t = UI_TEXT[language];
+  const isLastStep = tourStep >= TOUR_STEPS.length - 1;
+  const durationMs = PACE_MS[pace];
 
-  const applyStepFocus = (idx: number) => {
-    const st = TOUR_STEPS[idx];
-    if (!st) return;
-    setCameraPreset(st.camera);
-    if (st.tab) setActiveTab(st.tab);
-  };
+  // Reset elapsed dwell timer whenever step, active state, or pace changes
+  useEffect(() => {
+    elapsedRef.current = 0;
+    setElapsedMs(0);
+  }, [tourStep, tourActive, pace]);
+
+  // Reset pause when entering tour mode fresh
+  useEffect(() => {
+    if (tourActive) {
+      setPaused(false);
+    }
+  }, [tourActive]);
+
+  // Calm unhurried automatic advance across each hardware stop
+  useEffect(() => {
+    if (!tourActive || showWelcomeModal || paused || isLastStep) return;
+
+    const tickMs = 100;
+    const id = window.setInterval(() => {
+      const next = elapsedRef.current + tickMs;
+      if (next >= durationMs) {
+        elapsedRef.current = 0;
+        setElapsedMs(0);
+        nextTourStep();
+      } else {
+        elapsedRef.current = next;
+        setElapsedMs(next);
+      }
+    }, tickMs);
+
+    return () => window.clearInterval(id);
+  }, [tourActive, showWelcomeModal, paused, isLastStep, durationMs, nextTourStep]);
 
   if (showWelcomeModal) {
     return (
@@ -92,7 +83,7 @@ export const WelcomeTourModal: React.FC = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-medium text-sky-400">
               <Cpu className="h-4 w-4" />
-              <span>Unify OpenScape Business X8 · Virtual 3D Lab</span>
+              <span>Unify OpenScape Business X8 · Airport Technology Lab</span>
             </div>
             <button
               type="button"
@@ -109,21 +100,23 @@ export const WelcomeTourModal: React.FC = () => {
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-slate-300">
             {language === 'id'
-              ? 'Simulasi interaktif end-to-end pengoperasian sistem PABX Unify OpenScape Business X8: mulai dari perakitan kabel fisik 3D, konfigurasi WBM (172.16.10.10), keypad IP Phone CP 200/205 (1+0+3), Attendant Console, Web Billing (.xlsx), hingga Auto-Grader 10 Modul Praktikum.'
-              : 'Interactive end-to-end 3D laboratory for Unify OpenScape Business X8 Hybrid IP-PABX: physical cabling, WBM (172.16.10.10), IP Phone CP 200/205 (1+0+3), Attendant Console, Web Billing (.xlsx), and 10-module Auto-Grader.'}
+              ? 'Simulasi interaktif end-to-end pengoperasian sistem PABX Unify OpenScape Business X8: mulai dari pengkabelan fisik 3D, konfigurasi WBM (172.16.10.10), keypad IP Phone (1+0+3), Attendant Console, Web Billing (.xlsx), hingga Auto-Grader 10 Modul Praktikum.'
+              : 'Interactive end-to-end 3D laboratory for Unify OpenScape Business X8 Hybrid IP-PABX: physical cabling, WBM (172.16.10.10), IP Phone (1+0+3), Attendant Console, Web Billing (.xlsx), and 10-module Auto-Grader.'}
           </p>
 
           <div className="mt-4 grid grid-cols-3 gap-2 border-y border-slate-800 py-3 text-center text-xs">
             <div>
-              <div className="font-mono text-base font-bold text-sky-400">22</div>
-              <div className="text-[11px] text-slate-400">Perangkat 3D SLD</div>
+              <div className="font-mono text-base font-bold text-sky-400 tabular-nums">20</div>
+              <div className="text-[11px] text-slate-400">
+                {language === 'id' ? 'Perhentian Tur 3D' : '3D Equipment Stops'}
+              </div>
             </div>
             <div>
-              <div className="font-mono text-base font-bold text-emerald-400">10</div>
+              <div className="font-mono text-base font-bold text-emerald-400 tabular-nums">10</div>
               <div className="text-[11px] text-slate-400">Modul + Auto-Grader</div>
             </div>
             <div>
-              <div className="font-mono text-base font-bold text-amber-400">100%</div>
+              <div className="font-mono text-base font-bold text-amber-400 tabular-nums">100%</div>
               <div className="text-[11px] text-slate-400">Offline PWA Ready</div>
             </div>
           </div>
@@ -131,11 +124,8 @@ export const WelcomeTourModal: React.FC = () => {
           <div className="mt-5 flex flex-col gap-2 sm:flex-row">
             <button
               type="button"
-              onClick={() => {
-                startTour();
-                applyStepFocus(0);
-              }}
-              className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-500"
+              onClick={startTour}
+              className="flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-500"
             >
               <Compass className="h-4 w-4" />
               <span>{t.welcomeStartTour}</span>
@@ -143,7 +133,7 @@ export const WelcomeTourModal: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowWelcomeModal(false)}
-              className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800"
+              className="flex-1 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800"
             >
               {t.welcomeExplore}
             </button>
@@ -156,55 +146,161 @@ export const WelcomeTourModal: React.FC = () => {
   if (!tourActive) return null;
 
   const step = TOUR_STEPS[tourStep] || TOUR_STEPS[0];
+  const progressPct = isLastStep ? 100 : Math.min(100, (elapsedMs / durationMs) * 100);
+  const remainingSec = Math.max(0, Math.ceil((durationMs - elapsedMs) / 1000));
+
   return (
-    <div className="no-print fixed bottom-20 left-4 z-50 w-full max-w-sm rounded-xl border border-sky-500/60 bg-[#0F172A] p-4 text-slate-100 shadow-2xl">
-      <div className="flex items-center justify-between">
-        <span className="font-mono text-[11px] font-semibold text-sky-400">
-          GUIDED TOUR · {tourStep + 1} / {TOUR_STEPS.length}
-        </span>
+    <div className="no-print fixed bottom-20 left-4 z-50 max-h-[72vh] w-[calc(100vw-2rem)] max-w-md overflow-y-auto rounded-xl border border-sky-500/50 bg-[#0F172A]/95 p-4 text-slate-100 shadow-2xl">
+      {/* Header Metadata & Close */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-sky-400 tabular-nums">
+          <Compass className="h-3.5 w-3.5 shrink-0" />
+          <span className="font-semibold">
+            {language === 'id' ? 'TUR PERALATAN' : 'EQUIPMENT TOUR'} ·{' '}
+            {String(tourStep + 1).padStart(2, '0')} / {TOUR_STEPS.length}
+          </span>
+        </div>
         <button
           type="button"
           onClick={endTour}
-          className="text-slate-400 hover:text-white"
-          aria-label="Close tour"
+          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+          aria-label="Tutup tur"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
-      <h3 className="mt-1.5 text-sm font-semibold text-white">
-        {language === 'id' ? step.titleId : step.titleEn}
+
+      {/* Dwell Progress Bar */}
+      <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-slate-800">
+        <div
+          className={`h-full transition-[width] duration-100 ease-linear ${
+            paused ? 'bg-amber-400' : isLastStep ? 'bg-emerald-400' : 'bg-sky-400'
+          }`}
+          style={{ width: `${progressPct}%` }}
+        />
+      </div>
+
+      {/* Equipment Title & Technical Spec Line */}
+      <h3 className="mt-2.5 text-sm font-bold leading-snug text-white">
+        {tourStep + 1}. {language === 'id' ? step.titleId : step.titleEn}
       </h3>
-      <p className="mt-1 text-xs leading-relaxed text-slate-300">
+      <div className="mt-0.5 font-mono text-[11px] text-emerald-400 tabular-nums">
+        {step.specLine}
+      </div>
+
+      {/* Educational Description */}
+      <p className="mt-2 text-xs leading-relaxed text-slate-200">
         {language === 'id' ? step.bodyId : step.bodyEn}
       </p>
-      <div className="mt-3 flex items-center justify-between">
+      <p className="mt-1.5 border-t border-slate-800/90 pt-1.5 text-[11px] leading-relaxed text-sky-300/90">
+        {language === 'id' ? step.tipId : step.tipEn}
+      </p>
+
+      {/* Pacing & Direct Equipment Jump */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2.5 text-[11px]">
+        <span className="font-mono text-slate-400 tabular-nums">
+          {isLastStep
+            ? language === 'id'
+              ? 'Perhentian terakhir tur'
+              : 'Final tour stop'
+            : paused
+            ? language === 'id'
+              ? 'Tur dijeda sementara'
+              : 'Tour paused'
+            : language === 'id'
+            ? `Lanjut otomatis · ${remainingSec} dtk`
+            : `Next stop in ${remainingSec}s`}
+        </span>
+
+        <div className="flex items-center gap-1">
+          {(['slow', 'normal', 'fast'] as TourPace[]).map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setPace(p)}
+              className={`whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[10px] transition-colors ${
+                pace === p
+                  ? 'border-sky-500/70 bg-sky-950 text-sky-200'
+                  : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {p === 'slow'
+                ? language === 'id'
+                  ? 'Pelan 18d'
+                  : 'Slow 18s'
+                : p === 'normal'
+                ? language === 'id'
+                  ? 'Normal 14d'
+                  : 'Normal 14s'
+                : language === 'id'
+                ? 'Cepat 9d'
+                : 'Fast 9s'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Equipment Jump Selector + Controls */}
+      <div className="mt-2.5 flex items-center justify-between gap-1.5">
+        <select
+          aria-label={language === 'id' ? 'Pilih peralatan tur' : 'Select tour equipment'}
+          value={tourStep}
+          onChange={(e) => setTourStep(Number(e.target.value))}
+          className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-200 focus:border-sky-500 focus:outline-none"
+        >
+          {TOUR_STEPS.map((st, idx) => (
+            <option key={st.deviceId} value={idx} className="bg-slate-900 text-slate-100">
+              {idx + 1}. {language === 'id' ? st.titleId : st.titleEn}
+            </option>
+          ))}
+        </select>
+
+        {!isLastStep ? (
+          <button
+            type="button"
+            onClick={() => setPaused((p) => !p)}
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-800"
+          >
+            {paused ? <Play className="h-3 w-3 text-emerald-400" /> : <Pause className="h-3 w-3 text-amber-400" />}
+            <span>{paused ? (language === 'id' ? 'Lanjut' : 'Resume') : language === 'id' ? 'Jeda' : 'Pause'}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setTourStep(0)}
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-800"
+          >
+            <RotateCcw className="h-3 w-3 text-sky-400" />
+            <span>{language === 'id' ? 'Ulangi' : 'Restart'}</span>
+          </button>
+        )}
+      </div>
+
+      <div className="mt-2 flex items-center justify-between gap-2">
         <button
           type="button"
           disabled={tourStep === 0}
-          onClick={() => {
-            const prev = Math.max(0, tourStep - 1);
-            prevTourStep();
-            applyStepFocus(prev);
-          }}
-          className="flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+          onClick={prevTourStep}
+          className="flex items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-800 disabled:opacity-40"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Prev
+          <span>{language === 'id' ? 'Sebelumnya' : 'Prev'}</span>
         </button>
+
         <button
           type="button"
-          onClick={() => {
-            if (tourStep >= TOUR_STEPS.length - 1) {
-              endTour();
-            } else {
-              const next = tourStep + 1;
-              nextTourStep();
-              applyStepFocus(next);
-            }
-          }}
-          className="flex items-center gap-1 rounded bg-sky-600 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-500"
+          onClick={() => (isLastStep ? endTour() : nextTourStep())}
+          className="flex items-center gap-1 whitespace-nowrap rounded bg-sky-600 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-500"
         >
-          <span>{tourStep >= TOUR_STEPS.length - 1 ? 'Selesai' : 'Lanjut'}</span>
+          <span>
+            {isLastStep
+              ? language === 'id'
+                ? 'Selesai Tur'
+                : 'Finish Tour'
+              : language === 'id'
+              ? 'Perangkat Berikutnya'
+              : 'Next Device'}
+          </span>
           <ArrowRight className="h-3.5 w-3.5" />
         </button>
       </div>

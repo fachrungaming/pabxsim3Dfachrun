@@ -12,6 +12,7 @@ import {
   INITIAL_WBM_ACCOUNTS,
   STANDARD_SLD_CABLES,
 } from '../data/hardwareCatalog';
+import { TOUR_STEPS } from '../data/tourCatalog';
 import { audioEngine } from '../engine/audioEngine';
 import type {
   ActiveCall,
@@ -101,6 +102,7 @@ interface PbxStoreState {
   vrMode: boolean;
   cameraPreset: CameraPresetId;
   cameraRequestNonce: number;
+  deviceFocusNonce: number;
   audioMuted: boolean;
   showWelcomeModal: boolean;
   tourActive: boolean;
@@ -189,6 +191,7 @@ interface PbxStoreState {
   startTour: () => void;
   nextTourStep: () => void;
   prevTourStep: () => void;
+  setTourStep: (step: number) => void;
   endTour: () => void;
   setShowInfoModal: (open: boolean) => void;
   setShowReportModal: (open: boolean) => void;
@@ -714,6 +717,7 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
   vrMode: false,
   cameraPreset: 'isometric',
   cameraRequestNonce: 0,
+  deviceFocusNonce: 0,
   audioMuted: false,
   showWelcomeModal: true,
   tourActive: false,
@@ -829,10 +833,64 @@ export const usePbxStore = create<PbxStoreState>((set, get) => ({
       return { audioMuted: next };
     }),
   setShowWelcomeModal: (showWelcomeModal) => set({ showWelcomeModal }),
-  startTour: () => set({ showWelcomeModal: false, tourActive: true, tourStep: 0 }),
+  startTour: () =>
+    set((s) => {
+      const st = TOUR_STEPS[0];
+      return {
+        showWelcomeModal: false,
+        tourActive: true,
+        tourStep: 0,
+        vrMode: false,
+        selectedDeviceId: st ? st.deviceId : s.selectedDeviceId,
+        selectedPhoneId: st?.phoneId ?? s.selectedPhoneId,
+        activeTab: st?.tab ?? s.activeTab,
+        deviceFocusNonce: s.deviceFocusNonce + 1,
+      };
+    }),
   nextTourStep: () =>
-    set((s) => (s.tourStep >= 5 ? { tourActive: false, tourStep: 0 } : { tourStep: s.tourStep + 1 })),
-  prevTourStep: () => set((s) => ({ tourStep: Math.max(0, s.tourStep - 1) })),
+    set((s) => {
+      if (s.tourStep >= TOUR_STEPS.length - 1) {
+        return { tourActive: false, tourStep: 0 };
+      }
+      const nextIdx = s.tourStep + 1;
+      const st = TOUR_STEPS[nextIdx];
+      return {
+        tourStep: nextIdx,
+        vrMode: false,
+        selectedDeviceId: st ? st.deviceId : s.selectedDeviceId,
+        selectedPhoneId: st?.phoneId ?? s.selectedPhoneId,
+        activeTab: st?.tab ?? s.activeTab,
+        deviceFocusNonce: s.deviceFocusNonce + 1,
+      };
+    }),
+  prevTourStep: () =>
+    set((s) => {
+      const prevIdx = Math.max(0, s.tourStep - 1);
+      const st = TOUR_STEPS[prevIdx];
+      return {
+        tourStep: prevIdx,
+        vrMode: false,
+        selectedDeviceId: st ? st.deviceId : s.selectedDeviceId,
+        selectedPhoneId: st?.phoneId ?? s.selectedPhoneId,
+        activeTab: st?.tab ?? s.activeTab,
+        deviceFocusNonce: s.deviceFocusNonce + 1,
+      };
+    }),
+  setTourStep: (step) =>
+    set((s) => {
+      const idx = Math.max(0, Math.min(TOUR_STEPS.length - 1, step));
+      const st = TOUR_STEPS[idx];
+      return {
+        showWelcomeModal: false,
+        tourActive: true,
+        tourStep: idx,
+        vrMode: false,
+        selectedDeviceId: st ? st.deviceId : s.selectedDeviceId,
+        selectedPhoneId: st?.phoneId ?? s.selectedPhoneId,
+        activeTab: st?.tab ?? s.activeTab,
+        deviceFocusNonce: s.deviceFocusNonce + 1,
+      };
+    }),
   endTour: () => set({ tourActive: false, tourStep: 0 }),
   setShowInfoModal: (showInfoModal) => set({ showInfoModal }),
   setShowReportModal: (showReportModal) => set({ showReportModal }),

@@ -102,7 +102,7 @@ function getDeviceFocusView(deviceId: string): { pos: [number, number, number]; 
       };
     case 'core-pabx':
       return {
-        pos: [x + 0.25, y + 0.35, z + 3.0],
+        pos: [x + 0.55, y + 0.24, z + 3.15],
         target: [x, y + 0.05, z],
       };
     case 'network-switch':
@@ -549,6 +549,7 @@ export const LabCanvas3D: React.FC = () => {
     // Camera transition state
     let transitioning = false;
     let lastNonce = usePbxStore.getState().cameraRequestNonce;
+    let lastDeviceFocusNonce = usePbxStore.getState().deviceFocusNonce;
     let lastVrMode = usePbxStore.getState().vrMode;
     let vrYaw = 0;
     let vrPitch = -0.15;
@@ -1282,6 +1283,21 @@ export const LabCanvas3D: React.FC = () => {
         transitioning = true;
       }
 
+      // Check programmatic equipment focus (Guided Equipment Tour)
+      if (state.deviceFocusNonce !== lastDeviceFocusNonce) {
+        lastDeviceFocusNonce = state.deviceFocusNonce;
+        if (
+          state.tourActive &&
+          (state.selectedDeviceId === 'pabx-ex' ||
+            state.selectedDeviceId === 'pabx-dc' ||
+            state.selectedDeviceId === 'pabx-cab')
+        ) {
+          pabxRackOpen = true;
+          syncRackDoorLabels();
+        }
+        focusOnDevice(state.selectedDeviceId);
+      }
+
       // VR 360° mode toggle handling
       if (state.vrMode !== lastVrMode) {
         lastVrMode = state.vrMode;
@@ -1326,12 +1342,13 @@ export const LabCanvas3D: React.FC = () => {
         camera.lookAt(_vec3A);
       } else {
         if (transitioning) {
-          camera.position.x = THREE.MathUtils.damp(camera.position.x, _camGoalPos.x, 5.5, dt);
-          camera.position.y = THREE.MathUtils.damp(camera.position.y, _camGoalPos.y, 5.5, dt);
-          camera.position.z = THREE.MathUtils.damp(camera.position.z, _camGoalPos.z, 5.5, dt);
-          controls.target.x = THREE.MathUtils.damp(controls.target.x, _camGoalTarget.x, 5.5, dt);
-          controls.target.y = THREE.MathUtils.damp(controls.target.y, _camGoalTarget.y, 5.5, dt);
-          controls.target.z = THREE.MathUtils.damp(controls.target.z, _camGoalTarget.z, 5.5, dt);
+          const camDamp = state.tourActive ? 1.85 : 5.5;
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, _camGoalPos.x, camDamp, dt);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, _camGoalPos.y, camDamp, dt);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, _camGoalPos.z, camDamp, dt);
+          controls.target.x = THREE.MathUtils.damp(controls.target.x, _camGoalTarget.x, camDamp, dt);
+          controls.target.y = THREE.MathUtils.damp(controls.target.y, _camGoalTarget.y, camDamp, dt);
+          controls.target.z = THREE.MathUtils.damp(controls.target.z, _camGoalTarget.z, camDamp, dt);
           if (
             camera.position.distanceTo(_camGoalPos) < 0.04 &&
             controls.target.distanceTo(_camGoalTarget) < 0.04

@@ -46,6 +46,7 @@ export const TopNavBar: React.FC = () => {
   const vrMode = usePbxStore((s) => s.vrMode);
   const showRightPanel = usePbxStore((s) => s.showRightPanel);
   const audioMuted = usePbxStore((s) => s.audioMuted);
+  const tourActive = usePbxStore((s) => s.tourActive);
 
   const setLanguage = usePbxStore((s) => s.setLanguage);
   const togglePower = usePbxStore((s) => s.togglePower);
@@ -55,6 +56,7 @@ export const TopNavBar: React.FC = () => {
   const toggleRightPanel = usePbxStore((s) => s.toggleRightPanel);
   const toggleAudioMuted = usePbxStore((s) => s.toggleAudioMuted);
   const startTour = usePbxStore((s) => s.startTour);
+  const endTour = usePbxStore((s) => s.endTour);
   const setShowInfoModal = usePbxStore((s) => s.setShowInfoModal);
   const setShowReportModal = usePbxStore((s) => s.setShowReportModal);
 
@@ -120,8 +122,12 @@ export const TopNavBar: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={startTour}
-            className="flex items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-800"
+            onClick={() => (tourActive ? endTour() : startTour())}
+            className={`flex items-center gap-1 whitespace-nowrap rounded border px-2 py-1 text-[11px] ${
+              tourActive
+                ? 'border-sky-500/60 bg-sky-950/70 text-sky-200'
+                : 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
+            }`}
           >
             <Compass className="h-3.5 w-3.5 text-sky-400" />
             <span className="hidden sm:inline">{t.tour}</span>
